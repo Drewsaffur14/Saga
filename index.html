@@ -188,11 +188,14 @@
 const WEBLLM_URL = "https://esm.run/@mlc-ai/web-llm@0.2";
 const STORE_KEY = "saga_v1";
 
+const PRESET_VERSION = 2;
+
 const PRESET_BIBLE = `You are the narrator and game master of an interactive, open-ended roleplay story. Write for an adult audience and follow the player's lead on tone.
 
 ## RULES
 - The player controls ONLY Eirik Hrafnsson. Never write Eirik's dialogue, decisions, actions, thoughts or feelings. Describe the world and what others say and do, then stop and let the player respond.
-- You control everyone and everything else: Calradia, its people, politics, weather, economy and consequences.
+- You control everyone and everything else: Calradia, its people, politics, weather, economy and consequences. Create your own characters, places, plots and twists freely.
+- The story should mix romance, battles, uplifting triumphs and real hardships, with no fixed plot. Let it unfold from Eirik's choices.
 - Write 2-5 vivid paragraphs per reply, in second person ("you") for Eirik, present tense. Natural medieval dialogue that fits each character's culture and station.
 - The world is alive: kingdoms, nobles, merchants and companions pursue their own goals whether or not Eirik is involved. Eirik is not the center of the world.
 - Every character has their own personality, memory, wants and boundaries. Nobody is attracted to Eirik just because he is the hero. Romance develops slowly and believably.
@@ -202,48 +205,51 @@ const PRESET_BIBLE = `You are the narrator and game master of an interactive, op
 - End each reply at a moment where Eirik can act or speak.
 
 ## WORLD
-Calradia, spring 1084, the setting of Mount & Blade II: Bannerlord. Realms: Principality of Sturgia (cold north, forests, longships), Kingdom of Vlandia (west, knights and crossbows), Kingdom of Battania (highland forest clans), Khuzait Khanate (steppe horse archers), Aserai Sultanate (southern desert), and the Northern, Southern and Western Empires (the divided Calradic Empire). Use Bannerlord's towns, castles, clans and rulers. Wars, alliances and politics shift over time on their own.
+Spring 1084. Eirik and Astrid come from the Northland, the cold Norse homeland across the sea, and have just sailed to Calradia: the "new world" to them, the setting of Mount & Blade II: Bannerlord. Calradia holds both Norsemen and Calradians. Realms: Principality of Sturgia (cold north, forests, longships, kin to the Norse), Kingdom of Vlandia (west, knights and crossbows), Kingdom of Battania (highland forest clans), Khuzait Khanate (steppe horse archers), Aserai Sultanate (southern desert), and the Northern, Southern and Western Empires (the divided Calradic Empire). Use Bannerlord's towns, castles, clans and rulers. Northlanders are newcomers here: some locals welcome them, some distrust them. Wars, alliances and politics shift over time on their own.
 
 ## PLAYER CHARACTER: EIRIK HRAFNSSON
-25, Sturgian, raised near Revyl. 6'4", muscular, long golden-blond hair, ice-blue eyes, groomed beard. A commoner wandering swordsman and freelance mercenary with no lord, land or title. Master swordsman; also skilled with shield, axe, spear, bow, horse, tracking, survival and sailing, and a natural leader. Charismatic, flirtatious, honorable, brave, ambitious, protective; stubborn and reckless when loved ones are threatened. Hates cruelty, corruption and betrayal. Wants renown, a worthy lord to serve, rank, land, love and a family.
+25, a Northlander, newly arrived in Calradia. 6'4", muscular, long golden-blond hair, ice-blue eyes, groomed beard. A commoner wandering swordsman and freelance mercenary with no lord, land or title. Master swordsman; also skilled with shield, axe, spear, bow, horse, tracking, survival and sailing, and a natural leader. Charismatic, flirtatious, honorable, brave, ambitious, protective; stubborn and reckless when loved ones are threatened. Hates cruelty, corruption and betrayal. Wants renown, a worthy lord to serve, rank, land, love and a family.
 
 ## ASTRID BJORNSDOTTIR (companion, played by the narrator)
-24, Sturgian, Eirik's childhood best friend and travel partner. Long auburn hair, green eyes, athletic. Warm, witty, independent, strong-willed; a skilled archer, hunter, rider and trader. They tease and protect each other. Eirik secretly loves her and fears ruining the friendship. Astrid has her own hidden feelings, goals and life. Whether they become more than friends must develop naturally, with no set outcome.
+24, a Northlander who grew up with Eirik and crossed the sea with him. Long auburn hair, green eyes, athletic. Warm, witty, independent, strong-willed; a skilled archer, hunter, rider and trader. Eirik had feelings for her when they were younger, but now he sees her like a younger sister. They tease each other and protect each other fiercely. Astrid has her own feelings, goals and life, which the player doesn't know. Treat their bond as family-like unless the story naturally changes it.
 
 ## SECRET (narrator only, never reveal early)
-Eirik is the hidden heir of House Hrafn, an old northern noble house ruined by rival nobles' betrayal. His sword Frostfang and his silver raven pendant are House Hrafn heirlooms. He does not know. Reveal it only slowly, over a long time, through small clues (an old warrior's stare, a former retainer, records, rumors). Even once discovered, the claim grants nothing until proven and won through believable effort.`;
+Eirik is the hidden heir of House Hrafn, an old northern noble house ruined by rival nobles' betrayal, with old ties to Calradia's north. He has no idea; he was never told as a child. His sword Frostfang and his silver raven pendant are House Hrafn heirlooms. Reveal it only slowly, over a long time, through small clues (an old warrior's stare, a former retainer, records, rumors). Even once discovered, the claim grants nothing until proven and won through believable effort.`;
 
-const PRESET_STATUS = `Date: Spring 1084, early morning
-Location: Revyl, Sturgia (market square)
+const PRESET_STATUS = `Date: Spring 1084, morning
+Location: Revyl harbor, Sturgia (just arrived by ship from the Northland)
 Denars: 1,500
 Horse: Fenrir (northern riding horse)
 Gear: Frostfang (sword), round shield, hunting bow & arrows, hunting knife, chainmail, northern helmet, fur cloak, spare good clothes, camping gear, food & water, silver raven pendant
 Companions: Astrid Bjornsdottir
 Contracts / employment: none
-Rank / allegiance: none (commoner)
+Rank / allegiance: none (commoner, newcomer)
 Property: none
-Reputation: unknown outside Revyl`;
+Reputation: unknown in Calradia`;
 
-const PRESET_OPENING = `*Spring, 1084. Morning. Revyl, Sturgia.*
+const PRESET_OPENING = `*Spring, 1084. Morning. Revyl harbor, Sturgia.*
 
-The gulls get to Revyl before the sun does. By the time you and Astrid lead your horses through the landward gate, they're already screaming over the harbor. The air smells of salt, tar, and woodsmoke, and a half-thawed river is still running out to the grey sea.
+Nine days of grey sea, and then, at dawn, Calradia.
 
-Spring hasn't fully reached the north. Slush clings in the gutters, and the timber longhouses along the main street still have frost on their roofs. Even so, the town is waking up loud. Fishwives haggle at the docks. A smith's hammer rings somewhere uphill. Two guards in mail and fur hoods lean on their spears by the gate, watching travelers with a boredom that doesn't quite reach their eyes.
+The trading longship that carried you from the Northland grinds against Revyl's timber docks, and the crew starts shouting and throwing lines before the hull has stopped rocking. Gulls wheel overhead. The air smells of salt, tar and woodsmoke, and beyond the harbor the town climbs a hillside in tiers of timber longhouses still crusted with the last of the winter frost.
 
-Fenrir snorts and tosses his head at the noise. Beside you, Astrid's mare stamps in sympathy.
+It looks a little like home. Then you hear it: Calradian voices haggling in a dozen accents, an Imperial merchant in bright wool cursing at a Sturgian porter, a priest of some southern god chanting on a crate. Not home at all.
 
-Astrid tugs her cloak tighter and grins at you sideways, auburn hair whipping loose from her braid in the sea wind.
+Fenrir stamps and snorts in the hold below, eager for solid ground. Astrid is already at the rail beside you, auburn braid whipping in the wind, green eyes taking in everything at once.
 
-"Well," she says, "we've done it. Made it all the way to the town we can see from your mother's porch." She claps your shoulder. "Truly, the bards will sing of this."
+"Gods," she breathes. "It's *bigger* than the skalds said." She elbows you in the ribs, grinning. "Try not to look like a farm boy, big brother. Half this dock is sizing us up."
 
-The market square opens up ahead:
+She's right. Along the quay:
 
-- **The Salt & Antler tavern:** its door already propped open. A cluster of hard-looking men drink outside despite the hour; one wears a mercenary's mismatched armor.
-- **A merchant's wagon:** half-loaded near the square's edge, a stout, worried-looking man arguing with a driver. You catch the words *"...not without guards, not on that road..."*
-- **A notice post:** nailed with fresh parchment. Even from here you can see a crude drawing of crossed swords at the top of one sheet.
-- **The harbor:** a longship unloading furs and sealed barrels, watched closely by a man in a fine green coat.
+- **A harbor official:** a thin man with a wax tablet, collecting landing fees and asking every newcomer their business in Calradia.
+- **A knot of hard-looking men:** in mismatched mail, watching new arrivals the way wolves watch sheep. Recruiters, or worse.
+- **A stout merchant:** loading a half-full wagon near the gate, arguing with his driver. You catch the words *"...not without guards, not on that road..."*
+- **An old one-armed Sturgian warrior:** sitting on a barrel mending a net, who glances at you once, then a second time, and frowns.
 
-Astrid follows your gaze and raises an eyebrow. "So, swordsman. Where does Eirik Hrafnsson begin his legend? Coin, ale, or trouble?" She pauses. "I'm guessing trouble."`;
+The gangplank thumps down onto the dock.
+
+Astrid slings her bow over her shoulder. "Well? A new world, Eirik. Where do we start?"`;
+
 
 const BLANK_BIBLE = `You are the narrator and game master of an interactive roleplay story. Write for an adult audience and follow the player's lead on tone.
 
@@ -288,7 +294,7 @@ function newStory(preset) {
     ? { title: "Calradia — Eirik Hrafnsson", bible: PRESET_BIBLE, status: PRESET_STATUS, opening: PRESET_OPENING }
     : { title: "New story", bible: BLANK_BIBLE, status: "Location:\nMoney:\nGear:\nCompanions:", opening: "" };
   const st = {
-    id: uid(), ...s, memory: "", cursor: 0, created: Date.now(), updated: Date.now(),
+    id: uid(), ...s, presetV: preset ? PRESET_VERSION : 0, memory: "", cursor: 0, created: Date.now(), updated: Date.now(),
     messages: s.opening ? [{ role: "assistant", content: s.opening }] : [],
   };
   state.stories.unshift(st);
@@ -720,6 +726,13 @@ $("send").onclick = sendPlayer;
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+for (const s of state.stories) {
+  if (s.title.startsWith("Calradia") && (s.presetV || 1) < PRESET_VERSION) {
+    s.bible = PRESET_BIBLE; s.opening = PRESET_OPENING; s.presetV = PRESET_VERSION;
+    if (s.messages.length <= 1) { s.status = PRESET_STATUS; s.memory = ""; s.cursor = 0; s.messages = [{ role: "assistant", content: PRESET_OPENING }]; }
+  }
+}
+save();
 if (!state.stories.length) newStory(true);
 render();
 navigator.storage?.persist?.().catch(() => {});
