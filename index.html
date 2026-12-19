@@ -355,22 +355,47 @@ async function lib() {
   return webllm;
 }
 
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// Safari on iPhone kills a tab well before the phone's full RAM is used, so keep models small there.
+const MAX_VRAM_MB = IS_IOS ? 1700 : 4300;
+
 async function getModels() {
   if (models) return models;
   const w = await lib();
   let f16 = false;
   try { const a = await navigator.gpu?.requestAdapter(); f16 = !!a?.features?.has("shader-f16"); } catch {}
+  const bad = new Set(state.settings.badModels || []);
   const list = w.prebuiltAppConfig.model_list.filter((m) => {
     if (m.model_type) return false;                      // skip embedding / vision models
     if (/vision|embed/i.test(m.model_id)) return false;
     if (!f16 && /q\df16/.test(m.model_id)) return false; // needs shader-f16
-    return (m.vram_required_MB ?? 1e9) <= 4300;          // fits an iPhone 17 (8 GB)
+    return (m.vram_required_MB ?? 1e9) <= MAX_VRAM_MB;
   }).sort((a, b) => (b.vram_required_MB || 0) - (a.vram_required_MB || 0));
-  const prefer = [/Hermes-3-Llama-3\.2-3B/i, /Llama-3\.2-3B-Instruct/i, /Qwen2\.5-3B-Instruct/i, /Llama-3\.2-1B-Instruct/i];
+  const ok = list.filter((m) => !bad.has(m.model_id));
+  const prefer = IS_IOS
+    ? [/Llama-3\.2-1B-Instruct/i, /Qwen2\.5-1\.5B-Instruct/i, /Qwen2\.5-0\.5B-Instruct/i]
+    : [/Hermes-3-Llama-3\.2-3B/i, /Llama-3\.2-3B-Instruct/i, /Qwen2\.5-3B-Instruct/i, /Llama-3\.2-1B-Instruct/i];
   let def = null;
-  for (const re of prefer) { def = list.find((m) => re.test(m.model_id)); if (def) break; }
-  models = { list, f16, def: (def || list[0])?.model_id };
+  for (const re of prefer) { def = ok.find((m) => re.test(m.model_id)); if (def) break; }
+  if (!def) def = ok[ok.length - 1]; // smallest that hasn't crashed
+  models = { list, bad, f16, def: def?.model_id };
   return models;
+}
+
+// Crash guard: if Safari kills the page while a model is loading or writing,
+// remember that model and fall back to a smaller one on the next launch.
+const GUARD_KEY = "saga_guard";
+function guardOn(id) { try { localStorage.setItem(GUARD_KEY, id); } catch {} }
+function guardOff() { try { localStorage.removeItem(GUARD_KEY); } catch {} }
+function checkCrashOnBoot() {
+  const id = localStorage.getItem(GUARD_KEY);
+  if (!id) return;
+  guardOff();
+  const bad = new Set(state.settings.badModels || []); bad.add(id);
+  state.settings.badModels = [...bad];
+  if (state.settings.modelId === id) state.settings.modelId = "";
+  save();
+  setTimeout(() => alert("The storyteller model was too big for Safari and the page crashed. Saga switched to a smaller model — just send your move again."), 300);
 }
 
 function setLoader(on, text, p) {
@@ -382,17 +407,19 @@ function setLoader(on, text, p) {
 async function ensureEngine() {
   if (!navigator.gpu) throw new Error("NO_WEBGPU");
   const m = await getModels();
-  const id = state.settings.modelId && m.list.some((x) => x.model_id === state.settings.modelId) ? state.settings.modelId : m.def;
+  const id = state.settings.modelId && m.list.some((x) => x.model_id === state.settings.modelId) && !m.bad.has(state.settings.modelId) ? state.settings.modelId : m.def;
   if (!id) throw new Error("No compatible model found for this device.");
   if (engine && loadedId === id) return engine;
   const w = await lib();
   setLoader(true, "Loading storyteller… (first time downloads it — stay on Wi-Fi)", 0);
   try { if (engine) await engine.unload(); } catch {}
   engine = null;
+  guardOn(id);
   engine = await w.CreateMLCEngine(id, {
     initProgressCallback: (r) => setLoader(true, r.text.replace(/\[.*?\]\s*/, ""), r.progress),
   });
   loadedId = id;
+  guardOff();
   const rec = m.list.find((x) => x.model_id === id);
   ctxSize = rec?.overrides?.context_window_size || 4096;
   setLoader(false);
@@ -484,6 +511,7 @@ async function narrate(extraUser) {
     render();
     out = $("log").querySelector(`[data-i="${idx}"] .body`);
     out.classList.add("cursor");
+    guardOn(loadedId);
     const stream = await engine.chat.completions.create({
       messages: msgs, stream: true,
       temperature: state.settings.temperature, max_tokens: state.settings.maxTokens,
@@ -511,7 +539,7 @@ async function narrate(extraUser) {
     if (s2 && s2.messages.at(-1)?.role === "assistant" && !s2.messages.at(-1).content) s2.messages.pop();
     showError(e);
   } finally {
-    busy = false; setSending(false); setLoader(false); render();
+    guardOff(); busy = false; setSending(false); setLoader(false); render();
   }
 }
 
@@ -635,7 +663,7 @@ async function openSettings() {
     const m = await getModels();
     const cur = st.modelId || m.def;
     $("fModel").innerHTML = m.list.map((x) =>
-      `<option value="${x.model_id}" ${x.model_id === cur ? "selected" : ""}>${x.model_id.replace(/-MLC$/, "")} · ${((x.vram_required_MB || 0) / 1024).toFixed(1)} GB${x.model_id === m.def ? " (recommended)" : ""}</option>`).join("");
+      `<option value="${x.model_id}" ${x.model_id === cur ? "selected" : ""}>${x.model_id.replace(/-MLC$/, "")} · ${((x.vram_required_MB || 0) / 1024).toFixed(1)} GB${x.model_id === m.def ? " (recommended)" : ""}${m.bad.has(x.model_id) ? " (crashed)" : ""}</option>`).join("");
   } catch (e) {
     $("fModel").innerHTML = `<option>Couldn't load model list (offline?)</option>`;
   }
@@ -645,7 +673,10 @@ $("fTemp").oninput = () => ($("tempVal").textContent = $("fTemp").value);
 $("fLen").oninput = () => ($("lenVal").textContent = $("fLen").value);
 $("saveSettings").onclick = () => {
   const v = $("fModel").value;
-  if (models?.list.some((x) => x.model_id === v)) state.settings.modelId = v;
+  if (models?.list.some((x) => x.model_id === v)) {
+    state.settings.modelId = v;
+    if (models.bad.has(v)) { models.bad.delete(v); state.settings.badModels = [...models.bad]; }
+  }
   state.settings.temperature = +$("fTemp").value; state.settings.maxTokens = +$("fLen").value;
   save(); closeSheet();
 };
@@ -726,6 +757,7 @@ $("send").onclick = sendPlayer;
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+checkCrashOnBoot();
 for (const s of state.stories) {
   if (s.title.startsWith("Calradia") && (s.presetV || 1) < PRESET_VERSION) {
     s.bible = PRESET_BIBLE; s.opening = PRESET_OPENING; s.presetV = PRESET_VERSION;
