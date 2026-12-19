@@ -836,25 +836,31 @@ function buildImagePrompt(s) {
   return [styleLine, sceneShort, ...looks.slice(0, 2).map((l) => l.desc)].filter(Boolean).join(", ");
 }
 
-async function hordeImage(prompt, onStatus) {
-  const neg = "lowres, blurry, bad anatomy, deformed, extra limbs, extra fingers, text, watermark, signature, child, kid, teen";
-  const body = {
-    prompt: `${prompt} ### ${neg}`,
-    params: { sampler_name: "k_euler_a", cfg_scale: 7, steps: 24, width: 512, height: 640, n: 1, karras: true },
-    nsfw: true, censor_nsfw: false, replacement_filter: true,
-    trusted_workers: false, slow_workers: true, r2: true, shared: false,
-  };
-  if (state.settings.imgModel) body.models = [state.settings.imgModel];
-  const { id } = await hfetch("/generate/async", { method: "POST", body });
+async function hordeImage(prompt, onStatus, onId, existingId) {
+  let id = existingId;
+  if (!id) {
+    const neg = "lowres, blurry, bad anatomy, deformed, extra limbs, extra fingers, text, watermark, signature, child, kid, teen";
+    const body = {
+      prompt: `${prompt} ### ${neg}`,
+      params: { sampler_name: "k_euler_a", cfg_scale: 7, steps: 22, width: 512, height: 640, n: 1, karras: true },
+      nsfw: true, censor_nsfw: false, replacement_filter: true,
+      trusted_workers: false, slow_workers: true, r2: true, shared: false,
+    };
+    if (state.settings.imgModel) body.models = [state.settings.imgModel];
+    ({ id } = await hfetch("/generate/async", { method: "POST", body }));
+    onId?.(id);
+  }
   const t0 = Date.now();
   while (true) {
-    await sleep(3000);
-    const ck = await hfetch(`/generate/check/${id}`);
+    await sleep(5000);
+    let ck;
+    try { ck = await hfetch(`/generate/check/${id}`); }
+    catch (e) { if (/not found|404/i.test(e.message)) throw new Error("AI Horde dropped this picture request (it expired). Tap Picture to try again."); await sleep(5000); continue; }
     if (ck.faulted) throw new Error("The picture failed on a volunteer's computer. Try again.");
     if (ck.is_possible === false) throw new Error("No AI Horde image volunteers can take this right now. Try \"Any available model\" in Settings.");
     if (ck.done) break;
     onStatus?.(ck);
-    if (Date.now() - t0 > 10 * 60e3) throw new Error("AI Horde image queue is very long right now. Try again later or switch to Pollinations.");
+    if (Date.now() - t0 > 45 * 60e3) throw new Error("The AI Horde picture queue is extremely long right now. Try again later, or switch Pictures to Pollinations in Settings.");
   }
   const st = await hfetch(`/generate/status/${id}`);
   const g = st.generations?.[0];
@@ -878,32 +884,42 @@ async function storeImage(url) {
   } catch { return { imageUrl: url }; } // fall back to the link if the image can't be copied
 }
 
-async function makePicture(auto = false) {
-  const s = story();
+function picStatusText(ck) {
+  const pos = ck.queue_position ?? 0, wait = ck.wait_time ?? 0;
+  if (ck.processing > 0) return "Picture: a volunteer is painting it now…";
+  const mins = Math.round(wait / 60);
+  return `Picture: in the AI Horde queue${pos ? ` (#${pos})` : ""}${wait ? `, about ${mins >= 2 ? mins + " min" : wait + "s"}` : ""}. Keep playing — it'll appear when ready.`;
+}
+function setPicChip(on) { $("chipPic").classList.toggle("on", on); $("chipPic").textContent = on ? "Painting…" : "Picture 🖼"; }
+
+async function makePicture(auto = false, resume = null) {
+  const s = resume ? resume.story : story();
   if (!s || imgBusy) return;
-  const prompt = buildImagePrompt(s);
+  const prompt = resume ? resume.prompt : buildImagePrompt(s);
   if (!prompt) { if (!auto) alert("There's no scene to picture yet."); return; }
-  imgBusy = true; $("chipPic").classList.add("on"); $("chipPic").textContent = "Painting…";
-  const what = "Picture";
+  imgBusy = true; setPicChip(true);
   try {
     let url;
-    if (state.settings.imgProvider === "pollinations") {
-      setLoader(true, `${what}: painting with Pollinations…`, null);
+    if (!resume && state.settings.imgProvider === "pollinations") {
+      setLoader(true, "Picture: painting with Pollinations…", null);
       url = pollinationsURL(prompt);
     } else {
-      setLoader(true, `${what}: sending to AI Horde…`, null);
-      url = await hordeImage(prompt, (ck) => !busy && setLoader(true, queueText({ ...ck, processing: ck.processing || 0 }, what), null));
+      if (!busy) setLoader(true, "Picture: sending to AI Horde…", null);
+      url = await hordeImage(prompt,
+        (ck) => { if (!busy) setLoader(true, picStatusText({ ...ck, processing: ck.processing || 0 }), null); },
+        (id) => { s.pendingPic = { id, prompt }; save(); },
+        resume?.id);
     }
     const ref = await storeImage(url);
-    // insert right after the narration it illustrates
-    const idx = s.messages.length;
-    s.messages.splice(idx, 0, { role: "image", content: "", prompt, ...ref });
+    s.messages.push({ role: "image", content: "", prompt, ...ref });
     s.lastPicAt = s.messages.filter((m) => m.role === "assistant").length;
-    save(); render();
+    delete s.pendingPic;
+    save(); if (s === story()) render();
   } catch (e) {
+    delete s.pendingPic; save();
     if (!auto) showError(e); else console.warn("Auto picture failed:", e);
   } finally {
-    imgBusy = false; $("chipPic").classList.remove("on"); $("chipPic").textContent = "Picture 🖼";
+    imgBusy = false; setPicChip(false);
     if (!busy) setLoader(false);
   }
 }
@@ -1152,6 +1168,7 @@ for (const s of state.stories) {
 save();
 if (!state.stories.length) newStory(true);
 render();
+{ const s = story(); if (s?.pendingPic?.id) makePicture(true, { story: s, id: s.pendingPic.id, prompt: s.pendingPic.prompt }); }
 navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>

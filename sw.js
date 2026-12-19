@@ -2,7 +2,7 @@
 // App files: network first (so updates show up), cached copy when offline.
 // Library code from the CDN: cache first.
 // Model weights are cached by WebLLM itself, so they are not touched here.
-const CACHE = "saga-v5";
+const CACHE = "saga-v6";
 const CDN = ["esm.run", "cdn.jsdelivr.net"];
 
 self.addEventListener("install", (e) => {
