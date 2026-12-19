@@ -31,11 +31,11 @@
     background: var(--panel); border-bottom: 1px solid var(--line); }
   header .title { flex: 1; min-width: 0; text-align: left; font-weight: 600; font-size: 17px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 4px; }
-  header .title small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  header .title small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
   .iconbtn { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 19px; color: var(--muted); }
   .iconbtn:active { background: var(--panel2); }
 
-  #log { flex: 1; overflow-y: auto; padding: 16px 14px 8px; -webkit-overflow-scrolling: touch; }
+  #log { flex: 1; overflow-y: auto; padding: 16px 14px 8px; -webkit-overflow-scrolling: touch; max-width: 760px; width: 100%; margin: 0 auto; }
   .msg { margin: 0 0 18px; position: relative; }
   .msg.narrator { font-family: var(--serif); font-size: 17.5px; line-height: 1.55; }
   .msg.narrator p { margin: 0 0 .7em; }
@@ -44,6 +44,8 @@
     padding: 10px 13px; font-size: 16px; line-height: 1.45; }
   .msg.player p { margin: 0 0 .5em; } .msg.player p:last-child { margin: 0; }
   .msg em { color: #d9cbb6; }
+  .msg.pic img { width: 100%; border-radius: 12px; display: block; background: var(--panel2); min-height: 120px; }
+  .msg.pic .cap { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .msg .tools { display: flex; gap: 2px; justify-content: flex-end; margin-top: 2px; opacity: .55; }
   .msg .tools button { font-size: 13px; padding: 4px 8px; color: var(--muted); }
   .summarized { opacity: .45; }
@@ -52,12 +54,13 @@
   @keyframes blink { 50% { opacity: 0; } }
   .empty { color: var(--muted); text-align: center; margin-top: 30vh; padding: 0 20px; line-height: 1.5; }
 
-  #bar { display: flex; gap: 6px; padding: 6px 12px 0; overflow-x: auto; }
+  #bar { display: flex; gap: 6px; padding: 6px 12px 0; overflow-x: auto; max-width: 760px; width: 100%; margin: 0 auto; }
   .chip { flex: none; font-size: 13px; padding: 6px 11px; border-radius: 999px; background: var(--panel2);
     border: 1px solid var(--line); color: var(--muted); }
   .chip:active { color: var(--ink); }
+  .chip.on { color: var(--accent); border-color: var(--accent); }
   #composer { display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px calc(env(safe-area-inset-bottom) + 10px);
-    background: var(--bg); }
+    background: var(--bg); max-width: 760px; width: 100%; margin: 0 auto; }
   #input { resize: none; max-height: 34vh; min-height: 44px; line-height: 1.4; border-radius: 22px; padding: 11px 16px; }
   #send { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
     font-size: 20px; font-weight: 700; display: grid; place-items: center; }
@@ -67,15 +70,18 @@
   #loader.on { display: block; }
   #loader .track { height: 4px; background: var(--panel2); border-radius: 4px; margin-top: 6px; overflow: hidden; }
   #loader .fill { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  #loader.indef .fill { width: 30%; animation: slide 1.4s infinite ease-in-out; }
+  @keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
 
   .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; z-index: 10; }
   .sheet-bg.on { display: block; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 92dvh; overflow-y: auto; z-index: 11;
     background: var(--panel); border-radius: 18px 18px 0 0; padding: 14px 16px calc(env(safe-area-inset-bottom) + 18px);
-    transform: translateY(105%); transition: transform .25s ease; }
+    transform: translateY(105%); transition: transform .25s ease; max-width: 760px; margin: 0 auto; }
   .sheet.on { transform: none; }
   .sheet h2 { margin: 4px 0 12px; font-size: 19px; display: flex; align-items: center; }
   .sheet h2 span { flex: 1; }
+  .sheet h3 { margin: 22px 0 4px; font-size: 15px; color: var(--accent); }
   .sheet label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
   .sheet .hint { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.4; }
   .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
@@ -92,6 +98,7 @@
   .warn { background: #3a2016; border: 1px solid #6b3522; color: #f0c4b3; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.45; margin: 10px 0; }
   textarea.tall { min-height: 40dvh; font-size: 14px; line-height: 1.45; }
   textarea.mid { min-height: 22dvh; font-size: 14px; line-height: 1.45; }
+  .hide { display: none !important; }
 </style>
 </head>
 <body>
@@ -102,11 +109,12 @@
   <button class="iconbtn" id="btnStatus" aria-label="Status and memory">⚑</button>
   <button class="iconbtn" id="btnSettings" aria-label="Settings">⚙</button>
 </header>
-<div id="loader"><span id="loaderText">Loading storyteller…</span><div class="track"><div class="fill" id="loaderFill"></div></div></div>
+<div id="loader"><span id="loaderText">Working…</span><div class="track"><div class="fill" id="loaderFill"></div></div></div>
 
 <main id="log"></main>
 
 <div id="bar">
+  <button class="chip" id="chipPic">Picture 🖼</button>
   <button class="chip" id="chipContinue">Continue ↪</button>
   <button class="chip" id="chipRetry">Retry ⟳</button>
   <button class="chip" id="chipUndo">Undo ↶</button>
@@ -136,7 +144,10 @@
   <input id="fTitle">
   <label>Narrator instructions, world and characters</label>
   <textarea id="fBible" class="tall"></textarea>
-  <p class="hint">This is sent to the storyteller every turn. Keep it tight — small phone models only see about 4,000 tokens total, so shorter here means more story remembered.</p>
+  <p class="hint">Sent to the storyteller every turn. Shorter here means more of the story fits in its memory.</p>
+  <label>Picture style &amp; character looks</label>
+  <textarea id="fVisual" class="mid"></textarea>
+  <p class="hint">First line is the art style. Each following line is <b>Name: looks</b>. A character's looks are added to a picture when their name is in the scene. Use "Player" for your own character.</p>
   <label>Opening scene (used when you restart)</label>
   <textarea id="fOpening" class="mid"></textarea>
   <div class="row">
@@ -160,32 +171,90 @@
 <!-- Settings -->
 <section class="sheet" id="sheetSettings">
   <h2><span>Settings</span><button class="iconbtn" data-close>✕</button></h2>
-  <div id="gpuWarn"></div>
-  <label>Storyteller model (runs on your phone)</label>
-  <select id="fModel"><option>Loading list…</option></select>
-  <p class="hint" id="modelHint">First load downloads the model once (use Wi-Fi). After that it's stored on your phone. If the app crashes or reloads while loading, pick a smaller model.</p>
+
+  <h3>Storyteller</h3>
+  <label>Where the story is written</label>
+  <select id="fProvider">
+    <option value="horde">AI Horde — free, no signup (recommended)</option>
+    <option value="openrouter">OpenRouter free models — needs a free key</option>
+    <option value="local">On this device — experimental, heavy</option>
+  </select>
+
+  <div id="boxHorde">
+    <label>Horde model</label>
+    <select id="fHordeModel"><option value="">Any available model (fastest)</option></select>
+    <p class="hint" id="hordeModelHint">Models are run by volunteers, so the list changes. "Any" picks whoever is free.</p>
+    <label>Memory size (context)</label>
+    <select id="fHordeCtx">
+      <option value="2048">2,048 tokens — most workers, fastest</option>
+      <option value="4096">4,096 tokens — good balance</option>
+      <option value="8192">8,192 tokens — remembers more, fewer workers</option>
+    </select>
+    <label>Horde API key (optional)</label>
+    <input id="fHordeKey" placeholder="0000000000 (anonymous)" autocomplete="off">
+    <p class="hint">Anonymous works. A free key from aihorde.net/register can get you through the queue faster.</p>
+  </div>
+
+  <div id="boxOR" class="hide">
+    <label>OpenRouter key</label>
+    <input id="fORKey" placeholder="sk-or-…" autocomplete="off">
+    <label>Free model</label>
+    <select id="fORModel"><option value="">Enter key, then tap Load list</option></select>
+    <div class="row"><button class="btn grow" id="loadOR">Load free model list</button></div>
+    <p class="hint">Free OpenRouter models have daily caps, and many of them filter content.</p>
+  </div>
+
+  <div id="boxLocal" class="hide">
+    <div id="gpuWarn"></div>
+    <label>On-device model</label>
+    <select id="fModel"><option>Loading list…</option></select>
+    <p class="hint">Downloads the model once. iPhone Safari and low-memory laptops often crash with this, so Horde is usually better.</p>
+    <div class="row"><button class="btn grow" id="loadNow">Load model now</button></div>
+  </div>
+
   <label>Creativity: <span id="tempVal"></span></label>
   <input type="range" id="fTemp" min="0.3" max="1.3" step="0.05">
   <label>Reply length (max tokens): <span id="lenVal"></span></label>
-  <input type="range" id="fLen" min="150" max="700" step="25">
+  <input type="range" id="fLen" min="120" max="512" step="8">
+
+  <h3>Pictures</h3>
+  <label>Image source</label>
+  <select id="fImgProvider">
+    <option value="horde">AI Horde — free, no filter, sometimes slow</option>
+    <option value="pollinations">Pollinations — fast, free, filtered (SFW)</option>
+  </select>
+  <label>Horde image model</label>
+  <select id="fImgModel"><option value="">Any available model</option></select>
+  <label>Automatic pictures</label>
+  <select id="fAutoPic">
+    <option value="0">Off — only when I tap Picture</option>
+    <option value="3">Every 3 narrator replies</option>
+    <option value="5">Every 5 narrator replies</option>
+    <option value="8">Every 8 narrator replies</option>
+  </select>
+  <p class="hint">Pictures are made from the latest scene and saved on this device.</p>
+
   <div class="row">
     <button class="btn primary grow" id="saveSettings">Save</button>
-    <button class="btn grow" id="loadNow">Load model now</button>
   </div>
-  <label>Backup</label>
+
+  <h3>Backup</h3>
   <div class="row">
     <button class="btn grow" id="exportAll">Export all stories</button>
     <button class="btn grow" id="importAll">Import</button>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
   </div>
-  <p class="hint">Export now and then. If Safari ever clears website data, your stories go with it — the backup file brings them back.</p>
+  <p class="hint">Stories are saved in this browser only. Export now and then (pictures aren't included in the backup).</p>
 </section>
 
 <script type="module">
 // ---------------------------------------------------------------------------
-// Saga — private, on-device AI storytelling. Text via WebLLM (WebGPU).
+// Saga — interactive AI storytelling with free online engines.
+// Default: AI Horde (crowdsourced, free, no signup) for story text and pictures.
 // ---------------------------------------------------------------------------
 const WEBLLM_URL = "https://esm.run/@mlc-ai/web-llm@0.2";
+const HORDE = "https://aihorde.net/api/v2";
+const CLIENT_AGENT = "Saga:2.0:github.com/Drewsaffur14/Saga";
 const STORE_KEY = "saga_v1";
 
 const PRESET_VERSION = 2;
@@ -250,6 +319,12 @@ The gangplank thumps down onto the dock.
 
 Astrid slings her bow over her shoulder. "Well? A new world, Eirik. Where do we start?"`;
 
+const PRESET_VISUAL = `medieval Norse fantasy, painterly digital art, cinematic lighting, detailed, muted cold palette
+Player: tall muscular Norse man, long golden-blond hair, well-groomed beard, ice-blue eyes, chainmail under a fur-lined cloak, sword at hip
+Eirik: tall muscular Norse man, long golden-blond hair, well-groomed beard, ice-blue eyes, chainmail under a fur-lined cloak, sword at hip
+Astrid: athletic Norse woman in her twenties, long auburn hair in a braid, green eyes, leather and fur traveling clothes, hunting bow`;
+const DEFAULT_VISUAL = `fantasy digital painting, cinematic lighting, detailed
+Player: (describe your character)`;
 
 const BLANK_BIBLE = `You are the narrator and game master of an interactive roleplay story. Write for an adult audience and follow the player's lead on tone.
 
@@ -274,25 +349,36 @@ const BLANK_BIBLE = `You are the narrator and game master of an interactive role
 const $ = (id) => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const est = (t) => Math.ceil((t || "").length / 3.6); // rough token estimate
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const DEFAULT_SETTINGS = {
+  provider: "horde", hordeModel: "", hordeCtx: 4096, hordeKey: "",
+  orKey: "", orModel: "", modelId: "", badModels: [],
+  temperature: 0.85, maxTokens: 320,
+  imgProvider: "horde", imgModel: "", autoPic: 5,
+};
 let state = load();
 function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (s && Array.isArray(s.stories)) return s;
-  } catch {}
-  return { settings: { modelId: "", temperature: 0.85, maxTokens: 450 }, stories: [], currentId: null };
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(STORE_KEY)); } catch {}
+  if (!s || !Array.isArray(s.stories)) s = { stories: [], currentId: null };
+  s.settings = { ...DEFAULT_SETTINGS, ...(s.settings || {}) };
+  if (!s.settings.v2) { // first run of v2: move everyone to Horde
+    s.settings.provider = "horde"; s.settings.maxTokens = Math.min(s.settings.maxTokens || 320, 400); s.settings.v2 = true;
+  }
+  return s;
 }
 function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
   catch (e) { alert("Couldn't save — storage may be full. Export a backup from Settings."); }
 }
 const story = () => state.stories.find((s) => s.id === state.currentId) || null;
+const provider = () => state.settings.provider || "horde";
 
 function newStory(preset) {
   const s = preset
-    ? { title: "Calradia — Eirik Hrafnsson", bible: PRESET_BIBLE, status: PRESET_STATUS, opening: PRESET_OPENING }
-    : { title: "New story", bible: BLANK_BIBLE, status: "Location:\nMoney:\nGear:\nCompanions:", opening: "" };
+    ? { title: "Calradia — Eirik Hrafnsson", bible: PRESET_BIBLE, status: PRESET_STATUS, opening: PRESET_OPENING, visual: PRESET_VISUAL }
+    : { title: "New story", bible: BLANK_BIBLE, status: "Location:\nMoney:\nGear:\nCompanions:", opening: "", visual: DEFAULT_VISUAL };
   const st = {
     id: uid(), ...s, presetV: preset ? PRESET_VERSION : 0, memory: "", cursor: 0, created: Date.now(), updated: Date.now(),
     messages: s.opening ? [{ role: "assistant", content: s.opening }] : [],
@@ -304,15 +390,45 @@ function newStory(preset) {
 }
 
 // ---------------------------------------------------------------------------
+// Picture storage (IndexedDB — localStorage is too small for images)
+// ---------------------------------------------------------------------------
+const idb = (() => {
+  let dbp;
+  const db = () => dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open("saga_images", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("img");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => {
+    const t = d.transaction("img", mode); const q = fn(t.objectStore("img"));
+    t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error);
+  }); };
+  return {
+    put: (k, v) => tx("readwrite", (s) => s.put(v, k)),
+    get: (k) => tx("readonly", (s) => s.get(k)),
+    del: (k) => tx("readwrite", (s) => s.delete(k)),
+  };
+})();
+const imgURLs = new Map();
+async function imageSrc(m) {
+  if (m.imageId) {
+    if (imgURLs.has(m.imageId)) return imgURLs.get(m.imageId);
+    const blob = await idb.get(m.imageId).catch(() => null);
+    if (blob) { const u = URL.createObjectURL(blob); imgURLs.set(m.imageId, u); return u; }
+  }
+  return m.imageUrl || "";
+}
+
+// ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
-function esc(t) { return t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function esc(t) { return (t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function inline(t) {
   return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*(?!\s)(.+?)\*/g, "$1<em>$2</em>");
 }
 function md(text) {
   const out = []; let list = null;
-  for (const raw of text.replace(/\r/g, "").split("\n")) {
+  for (const raw of (text || "").replace(/\r/g, "").split("\n")) {
     const line = raw.trim();
     if (/^[-•]\s+/.test(line)) { (list ||= []).push(`<li>${inline(line.replace(/^[-•]\s+/, ""))}</li>`); continue; }
     if (list) { out.push(`<ul>${list.join("")}</ul>`); list = null; }
@@ -325,40 +441,153 @@ function md(text) {
 function render() {
   const s = story();
   $("titleText").textContent = s ? s.title : "Saga";
-  $("subText").textContent = s ? (s.status.split("\n").find((l) => /^location/i.test(l)) || "").replace(/^location:\s*/i, "📍 ") || " " : "Tap ☰ to start a story";
+  $("subText").textContent = s ? ((s.status.split("\n").find((l) => /^location/i.test(l)) || "").replace(/^location:\s*/i, "📍 ") || " ") : "Tap ☰ to start a story";
   const log = $("log");
-  if (!s) {
-    log.innerHTML = `<div class="empty">No story yet.<br>Tap ☰ and start <b>Calradia: Eirik Hrafnsson</b>.</div>`;
-    return;
-  }
-  if (!s.messages.length) {
-    log.innerHTML = `<div class="empty">Write your first move below, or add an opening scene in Story setup.</div>`;
-    return;
-  }
+  if (!s) { log.innerHTML = `<div class="empty">No story yet.<br>Tap ☰ and start <b>Calradia: Eirik Hrafnsson</b>.</div>`; return; }
+  if (!s.messages.length) { log.innerHTML = `<div class="empty">Write your first move below, or add an opening scene in Story setup.</div>`; return; }
   log.innerHTML = s.messages.map((m, i) => {
-    const who = m.role === "user" ? "player" : "narrator";
     const old = i < s.cursor ? " summarized" : "";
     const div = i === s.cursor && s.cursor > 0 ? `<div class="divider">— older story is summarized in memory —</div>` : "";
+    if (m.role === "image") {
+      return `${div}<div class="msg pic${old}" data-i="${i}"><img data-imgi="${i}" alt="Scene picture">
+        <div class="tools"><button data-del="${i}">delete</button></div></div>`;
+    }
+    const who = m.role === "user" ? "player" : "narrator";
     return `${div}<div class="msg ${who}${old}" data-i="${i}"><div class="body">${md(m.content)}</div>
       <div class="tools"><button data-edit="${i}">edit</button><button data-del="${i}">delete</button></div></div>`;
   }).join("");
+  log.querySelectorAll("img[data-imgi]").forEach(async (img) => {
+    const m = s.messages[+img.dataset.imgi];
+    const src = await imageSrc(m);
+    if (src) img.src = src; else img.alt = "Picture missing (pictures stay on the device that made them)";
+    img.onload = () => { if (log.scrollHeight - log.scrollTop - log.clientHeight < 400) log.scrollTop = log.scrollHeight; };
+  });
   log.scrollTop = log.scrollHeight;
 }
 
-// ---------------------------------------------------------------------------
-// Model engine (WebLLM)
-// ---------------------------------------------------------------------------
-let webllm = null, engine = null, loadedId = null, busy = false, models = null, ctxSize = 4096;
-
-async function lib() {
-  if (!webllm) webllm = await import(WEBLLM_URL);
-  return webllm;
+let loaderOwner = 0;
+function setLoader(on, text, p) {
+  $("loader").classList.toggle("on", on);
+  $("loader").classList.toggle("indef", p == null);
+  if (text) $("loaderText").textContent = text;
+  if (p != null) $("loaderFill").style.width = Math.round(p * 100) + "%";
 }
 
-const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-// Safari on iPhone kills a tab well before the phone's full RAM is used, so keep models small there.
-const MAX_VRAM_MB = IS_IOS ? 1700 : 4300;
+// ---------------------------------------------------------------------------
+// Engine 1: AI Horde (default)
+// ---------------------------------------------------------------------------
+async function hfetch(path, { method = "GET", body } = {}) {
+  const r = await fetch(HORDE + path, {
+    method,
+    headers: { "Content-Type": "application/json", apikey: state.settings.hordeKey.trim() || "0000000000", "Client-Agent": CLIENT_AGENT },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || `AI Horde error ${r.status}`);
+  return j;
+}
 
+function queueText(st, what) {
+  if (!st) return `${what}: sending to AI Horde…`;
+  if (st.processing > 0) return `${what}: a volunteer is writing it now…`;
+  const pos = st.queue_position ?? 0, wait = st.wait_time ?? 0;
+  return `${what}: in the AI Horde queue${pos ? ` (#${pos})` : ""}${wait ? `, about ${wait}s` : ""}…`;
+}
+
+let hordeTextJob = null;
+async function hordeText(prompt, maxLen, temperature, onStatus) {
+  const s = state.settings;
+  const body = {
+    prompt,
+    params: {
+      n: 1, max_context_length: +s.hordeCtx || 4096, max_length: Math.max(64, Math.min(512, maxLen)),
+      temperature, rep_pen: 1.08, rep_pen_range: 1024, top_p: 0.92, min_p: 0.05, top_k: 0,
+      stop_sequence: ["### Player", "### Narrator", "\n###", "<|im_end|>", "</s>", "<|eot_id|>"],
+    },
+    trusted_workers: false, slow_workers: true,
+  };
+  if (s.hordeModel) body.models = [s.hordeModel];
+  const { id } = await hfetch("/generate/text/async", { method: "POST", body });
+  hordeTextJob = id;
+  const t0 = Date.now();
+  onStatus?.(null);
+  while (true) {
+    await sleep(2500);
+    if (hordeTextJob !== id) throw new Error("CANCELLED");
+    const st = await hfetch(`/generate/text/status/${id}`);
+    if (st.faulted) throw new Error("The volunteer's computer failed on this one. Tap Retry.");
+    if (st.is_possible === false) {
+      hfetch(`/generate/text/status/${id}`, { method: "DELETE" }).catch(() => {});
+      throw new Error("No AI Horde volunteers can take this request right now. In Settings, pick \"Any available model\" or a smaller memory size, then Retry.");
+    }
+    if (st.done && st.generations?.length) { hordeTextJob = null; return st.generations[0].text || ""; }
+    onStatus?.(st);
+    if (Date.now() - t0 > 8 * 60e3) {
+      hfetch(`/generate/text/status/${id}`, { method: "DELETE" }).catch(() => {});
+      throw new Error("AI Horde is very busy and this took over 8 minutes. Try again in a bit.");
+    }
+  }
+}
+async function hordeCancel() {
+  const id = hordeTextJob; hordeTextJob = null;
+  if (id) try { await hfetch(`/generate/text/status/${id}`, { method: "DELETE" }); } catch {}
+}
+
+// Completion models need plain text, so chat turns become a script.
+function toPrompt(msgs, instruct) {
+  const sys = msgs[0]?.role === "system" ? msgs[0].content : "";
+  const rest = msgs[0]?.role === "system" ? msgs.slice(1) : msgs;
+  if (instruct) {
+    return `### Instruction:\n${sys}\n\n### Input:\n${rest.map((m) => m.content).join("\n\n")}\n\n### Response:\n`;
+  }
+  let p = sys + "\n\n";
+  for (const m of rest) p += (m.role === "user" ? "### Player:\n" : "### Narrator:\n") + m.content.trim() + "\n\n";
+  return p + "### Narrator:\n";
+}
+function cleanCompletion(t) {
+  let out = (t || "").replace(/<\|im_end\|>|<\/s>|<\|eot_id\|>/g, "");
+  const cut = out.search(/\n?###/);
+  if (cut >= 0) out = out.slice(0, cut);
+  out = out.replace(/^\s*(Narrator|NARRATOR)\s*:\s*/, "").trim();
+  // drop a dangling half-sentence at the end
+  const lastEnd = Math.max(out.lastIndexOf("."), out.lastIndexOf("!"), out.lastIndexOf("?"), out.lastIndexOf('"'), out.lastIndexOf("*"));
+  if (lastEnd > out.length * 0.6 && lastEnd < out.length - 1) out = out.slice(0, lastEnd + 1);
+  return out.trim();
+}
+
+let hordeModelsCache = null;
+async function hordeModels(type) {
+  hordeModelsCache ||= {};
+  if (hordeModelsCache[type]) return hordeModelsCache[type];
+  const list = await hfetch(`/status/models?type=${type}`);
+  hordeModelsCache[type] = list.filter((m) => m.count > 0).sort((a, b) => b.count - a.count);
+  return hordeModelsCache[type];
+}
+
+// ---------------------------------------------------------------------------
+// Engine 2: OpenRouter (optional, free models with a free key)
+// ---------------------------------------------------------------------------
+async function orChat(messages, maxTokens, temperature) {
+  const s = state.settings;
+  if (!s.orKey) throw new Error("Add your OpenRouter key in Settings first.");
+  if (!s.orModel) throw new Error("Pick an OpenRouter free model in Settings first.");
+  const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.orKey.trim(), "HTTP-Referer": location.origin, "X-Title": "Saga" },
+    body: JSON.stringify({ model: s.orModel, messages, max_tokens: maxTokens, temperature }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || `OpenRouter error ${r.status}`);
+  return j.choices?.[0]?.message?.content || "";
+}
+
+// ---------------------------------------------------------------------------
+// Engine 3: on-device (WebLLM) — kept as an option
+// ---------------------------------------------------------------------------
+let webllm = null, engine = null, loadedId = null, models = null, localCtx = 4096;
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const MAX_VRAM_MB = IS_IOS ? 1700 : 4300;
+async function lib() { if (!webllm) webllm = await import(WEBLLM_URL); return webllm; }
 async function getModels() {
   if (models) return models;
   const w = await lib();
@@ -366,9 +595,9 @@ async function getModels() {
   try { const a = await navigator.gpu?.requestAdapter(); f16 = !!a?.features?.has("shader-f16"); } catch {}
   const bad = new Set(state.settings.badModels || []);
   const list = w.prebuiltAppConfig.model_list.filter((m) => {
-    if (m.model_type) return false;                      // skip embedding / vision models
+    if (m.model_type) return false;
     if (/vision|embed/i.test(m.model_id)) return false;
-    if (!f16 && /q\df16/.test(m.model_id)) return false; // needs shader-f16
+    if (!f16 && /q\df16/.test(m.model_id)) return false;
     return (m.vram_required_MB ?? 1e9) <= MAX_VRAM_MB;
   }).sort((a, b) => (b.vram_required_MB || 0) - (a.vram_required_MB || 0));
   const ok = list.filter((m) => !bad.has(m.model_id));
@@ -377,13 +606,10 @@ async function getModels() {
     : [/Hermes-3-Llama-3\.2-3B/i, /Llama-3\.2-3B-Instruct/i, /Qwen2\.5-3B-Instruct/i, /Llama-3\.2-1B-Instruct/i];
   let def = null;
   for (const re of prefer) { def = ok.find((m) => re.test(m.model_id)); if (def) break; }
-  if (!def) def = ok[ok.length - 1]; // smallest that hasn't crashed
+  if (!def) def = ok[ok.length - 1];
   models = { list, bad, f16, def: def?.model_id };
   return models;
 }
-
-// Crash guard: if Safari kills the page while a model is loading or writing,
-// remember that model and fall back to a smaller one on the next launch.
 const GUARD_KEY = "saga_guard";
 function guardOn(id) { try { localStorage.setItem(GUARD_KEY, id); } catch {} }
 function guardOff() { try { localStorage.removeItem(GUARD_KEY); } catch {} }
@@ -394,36 +620,62 @@ function checkCrashOnBoot() {
   const bad = new Set(state.settings.badModels || []); bad.add(id);
   state.settings.badModels = [...bad];
   if (state.settings.modelId === id) state.settings.modelId = "";
+  state.settings.provider = "horde";
   save();
-  setTimeout(() => alert("The storyteller model was too big for Safari and the page crashed. Saga switched to a smaller model — just send your move again."), 300);
+  setTimeout(() => alert("The on-device model crashed this page, so Saga switched to AI Horde. Just send your move again."), 300);
 }
-
-function setLoader(on, text, p) {
-  $("loader").classList.toggle("on", on);
-  if (text) $("loaderText").textContent = text;
-  if (p != null) $("loaderFill").style.width = Math.round(p * 100) + "%";
-}
-
 async function ensureEngine() {
   if (!navigator.gpu) throw new Error("NO_WEBGPU");
   const m = await getModels();
   const id = state.settings.modelId && m.list.some((x) => x.model_id === state.settings.modelId) && !m.bad.has(state.settings.modelId) ? state.settings.modelId : m.def;
-  if (!id) throw new Error("No compatible model found for this device.");
+  if (!id) throw new Error("No on-device model fits this device. Use AI Horde in Settings.");
   if (engine && loadedId === id) return engine;
   const w = await lib();
-  setLoader(true, "Loading storyteller… (first time downloads it — stay on Wi-Fi)", 0);
+  setLoader(true, "Loading on-device storyteller… (first time downloads it)", 0);
   try { if (engine) await engine.unload(); } catch {}
   engine = null;
   guardOn(id);
-  engine = await w.CreateMLCEngine(id, {
-    initProgressCallback: (r) => setLoader(true, r.text.replace(/\[.*?\]\s*/, ""), r.progress),
-  });
+  engine = await w.CreateMLCEngine(id, { initProgressCallback: (r) => setLoader(true, r.text.replace(/\[.*?\]\s*/, ""), r.progress) });
   loadedId = id;
   guardOff();
   const rec = m.list.find((x) => x.model_id === id);
-  ctxSize = rec?.overrides?.context_window_size || 4096;
+  localCtx = rec?.overrides?.context_window_size || 4096;
   setLoader(false);
   return engine;
+}
+
+// ---------------------------------------------------------------------------
+// One entry point for all engines
+// ---------------------------------------------------------------------------
+function maxTok() { return provider() === "horde" ? Math.min(512, state.settings.maxTokens) : state.settings.maxTokens; }
+function ctxFor() {
+  const p = provider();
+  if (p === "local") return localCtx;
+  if (p === "horde") return +state.settings.hordeCtx || 4096;
+  return 12000;
+}
+
+async function generate(msgs, { maxTokens = maxTok(), temperature = state.settings.temperature, instruct = false, onText, what = "Story" } = {}) {
+  const p = provider();
+  if (p === "local") {
+    await ensureEngine();
+    guardOn(loadedId);
+    try {
+      const stream = await engine.chat.completions.create({ messages: msgs, stream: true, temperature, max_tokens: maxTokens, frequency_penalty: 0.3, presence_penalty: 0.2 });
+      let text = "";
+      for await (const c of stream) { text += c.choices[0]?.delta?.content || ""; onText?.(text); }
+      return text.trim();
+    } finally { guardOff(); }
+  }
+  if (p === "openrouter") {
+    setLoader(true, `${what}: asking OpenRouter…`, null);
+    try { const t = (await orChat(msgs, maxTokens, temperature)).trim(); onText?.(t); return t; }
+    finally { setLoader(false); }
+  }
+  try {
+    const raw = await hordeText(toPrompt(msgs, instruct), maxTokens, temperature, (st) => setLoader(true, queueText(st, what), null));
+    const t = cleanCompletion(raw); onText?.(t); return t;
+  } finally { setLoader(false); }
 }
 
 // ---------------------------------------------------------------------------
@@ -434,14 +686,13 @@ function systemPrompt(s) {
   if (s.memory.trim()) p += "\n\n## STORY SO FAR\n" + s.memory.trim();
   return p;
 }
-function historyBudget(s) {
-  return ctxSize - state.settings.maxTokens - est(systemPrompt(s)) - 120;
-}
+function historyBudget(s) { return ctxFor() - maxTok() - est(systemPrompt(s)) - 120; }
+const isText = (m) => m.role === "user" || m.role === "assistant";
 
-// Merge same-role neighbors and make sure the chat starts with a user turn.
 function normalize(msgs) {
   const out = [];
   for (const m of msgs) {
+    if (!isText(m)) continue;
     if (out.length && out[out.length - 1].role === m.role) out[out.length - 1].content += "\n\n" + m.content;
     else out.push({ role: m.role, content: m.content });
   }
@@ -453,107 +704,90 @@ function buildMessages(s, extraUser) {
   const budget = historyBudget(s) - (extraUser ? est(extraUser) : 0);
   const hist = []; let used = 0;
   for (let i = s.messages.length - 1; i >= s.cursor; i--) {
-    const t = est(s.messages[i].content) + 8;
+    const m = s.messages[i]; if (!isText(m)) continue;
+    const t = est(m.content) + 8;
     if (used + t > budget) break;
-    hist.unshift(s.messages[i]); used += t;
+    hist.unshift(m); used += t;
   }
   if (extraUser) hist.push({ role: "user", content: extraUser });
   return [{ role: "system", content: systemPrompt(s) }, ...normalize(hist)];
 }
 
-async function complete(messages, maxTokens, temperature = 0.3) {
-  const r = await engine.chat.completions.create({ messages, max_tokens: maxTokens, temperature, stream: false });
-  return (r.choices[0]?.message?.content || "").trim();
-}
+const complete = (messages, maxTokens, temperature = 0.3, what = "Memory") =>
+  generate(messages, { maxTokens, temperature, instruct: true, what });
 
-// When the active story gets too long for the model, fold the oldest part into memory.
 async function compactIfNeeded(s) {
   const active = s.messages.slice(s.cursor);
-  const total = active.reduce((n, m) => n + est(m.content) + 8, 0);
+  const total = active.reduce((n, m) => n + (isText(m) ? est(m.content) + 8 : 0), 0);
   const budget = historyBudget(s);
-  if (total < budget * 0.8 || active.length < 4) return;
-  setLoader(true, "Saving older events to memory…", null);
+  if (total < budget * 0.8 || active.filter(isText).length < 4) return;
   let take = 0, acc = 0;
-  while (take < active.length - 2 && acc < total * 0.5) { acc += est(active[take].content); take++; }
-  const chunk = active.slice(0, take)
-    .map((m) => (m.role === "user" ? "PLAYER: " : "NARRATOR: ") + m.content).join("\n\n").slice(0, 9000);
+  while (take < active.length - 2 && acc < total * 0.5) { if (isText(active[take])) acc += est(active[take].content); take++; }
+  const chunk = active.slice(0, take).filter(isText)
+    .map((m) => (m.role === "user" ? "PLAYER: " : "NARRATOR: ") + m.content).join("\n\n").slice(0, 7000);
   const summary = await complete([
     { role: "system", content: "You keep a campaign log. Summarize the story excerpt into 3-8 short bullet points of lasting facts: key events, decisions, promises, named people met and how they feel, money or items gained or lost, injuries, location and time changes. No commentary." },
     { role: "user", content: chunk },
-  ], 320);
-  s.memory = (s.memory.trim() + "\n" + summary).trim();
-  s.cursor += take;
+  ], 300, 0.3, "Saving older events to memory");
+  if (summary) { s.memory = (s.memory.trim() + "\n" + summary).trim(); s.cursor += take; }
   if (s.memory.length > 3200) {
-    setLoader(true, "Tidying long-term memory…", null);
-    s.memory = await complete([
+    const condensed = await complete([
       { role: "system", content: "Condense this campaign log to at most 15 bullet points, keeping names, relationships, debts, promises, possessions and unresolved plot threads. Drop trivia." },
       { role: "user", content: s.memory },
-    ], 450);
+    ], 420, 0.3, "Tidying long-term memory");
+    if (condensed) s.memory = condensed;
   }
   save();
-  setLoader(false);
 }
 
 // ---------------------------------------------------------------------------
 // Turn flow
 // ---------------------------------------------------------------------------
+let busy = false;
 async function narrate(extraUser) {
   const s = story();
   if (!s || busy) return;
   busy = true; setSending(true);
-  let out = null;
   try {
-    await ensureEngine();
     await compactIfNeeded(s);
     const msgs = buildMessages(s, extraUser);
     s.messages.push({ role: "assistant", content: "" });
     const idx = s.messages.length - 1;
     render();
-    out = $("log").querySelector(`[data-i="${idx}"] .body`);
+    const out = $("log").querySelector(`[data-i="${idx}"] .body`);
     out.classList.add("cursor");
-    guardOn(loadedId);
-    const stream = await engine.chat.completions.create({
-      messages: msgs, stream: true,
-      temperature: state.settings.temperature, max_tokens: state.settings.maxTokens,
-      frequency_penalty: 0.3, presence_penalty: 0.2,
-    });
-    let text = "", pending = false;
-    for await (const chunk of stream) {
-      text += chunk.choices[0]?.delta?.content || "";
-      s.messages[idx].content = text;
-      if (!pending) {
-        pending = true;
+    let pending = false;
+    const text = await generate(msgs, {
+      onText: (t) => {
+        s.messages[idx].content = t;
+        if (pending) return; pending = true;
         requestAnimationFrame(() => {
-          pending = false;
-          out.innerHTML = md(text);
-          const log = $("log");
-          if (log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight;
+          pending = false; out.innerHTML = md(t);
+          const log = $("log"); if (log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight;
         });
-      }
-    }
-    s.messages[idx].content = text.trim() || "(The narrator falls silent. Try Retry.)";
+      },
+    });
+    if (!text) throw new Error("The storyteller came back empty. Tap Retry.");
+    s.messages[idx].content = text;
     s.updated = Date.now();
     save();
+    maybeAutoPicture(s);
   } catch (e) {
     const s2 = story();
     if (s2 && s2.messages.at(-1)?.role === "assistant" && !s2.messages.at(-1).content) s2.messages.pop();
-    showError(e);
+    if (String(e?.message) !== "CANCELLED") showError(e);
   } finally {
-    guardOff(); busy = false; setSending(false); setLoader(false); render();
+    busy = false; setSending(false); setLoader(false); render();
   }
 }
 
 function showError(e) {
   console.error(e);
   const msg = String(e?.message || e);
-  if (msg === "NO_WEBGPU") {
-    alert("This phone's browser doesn't have WebGPU turned on. Use Safari on iOS 26 or later.");
-  } else if (/memory|device.*lost|OOM|allocate/i.test(msg)) {
-    alert("The phone ran out of memory for this model. Open Settings and pick a smaller one (1B), then try again.");
-    engine = null; loadedId = null;
-  } else {
-    alert("Something went wrong:\n" + msg);
-  }
+  if (msg === "NO_WEBGPU") alert("This browser can't run on-device models. Switch Settings → Storyteller to AI Horde.");
+  else if (/memory|device.*lost|OOM|allocate/i.test(msg)) { alert("The device ran out of memory. Switch Settings → Storyteller to AI Horde."); engine = null; loadedId = null; }
+  else if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) alert("Couldn't reach the AI service. Check your internet connection and try again.");
+  else alert(msg);
 }
 
 function setSending(on) {
@@ -563,7 +797,11 @@ function setSending(on) {
 }
 
 async function sendPlayer() {
-  if (busy) { try { await engine?.interruptGenerate(); } catch {} return; }
+  if (busy) {
+    if (provider() === "local") { try { await engine?.interruptGenerate(); } catch {} }
+    else if (provider() === "horde") await hordeCancel();
+    return;
+  }
   const s = story() || newStory(true);
   const t = $("input").value.trim();
   if (!t) return;
@@ -574,27 +812,120 @@ async function sendPlayer() {
 }
 
 // ---------------------------------------------------------------------------
+// Pictures
+// ---------------------------------------------------------------------------
+let imgBusy = false;
+function sceneText(s) {
+  const last = [...s.messages].reverse().find((m) => m.role === "assistant" && m.content);
+  if (!last) return "";
+  return last.content.replace(/\*\*?/g, "").replace(/^[-•]\s+/gm, "").replace(/\s+/g, " ").trim();
+}
+function buildImagePrompt(s) {
+  const [styleLine, ...lookLines] = (s.visual || DEFAULT_VISUAL).split("\n").map((l) => l.trim()).filter(Boolean);
+  const scene = sceneText(s);
+  const looks = [];
+  for (const l of lookLines) {
+    const m = l.match(/^([^:]+):\s*(.+)$/); if (!m) continue;
+    const name = m[1].trim();
+    const present = name.toLowerCase() === "player" ? /\byou(r)?\b/i.test(scene) : new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(scene);
+    if (present && !looks.some((x) => x.desc === m[2])) looks.push({ name, desc: m[2] });
+  }
+  // keep the prompt short: image models only read roughly the first 75 words
+  const sceneShort = scene.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ").slice(0, 380);
+  return [styleLine, sceneShort, ...looks.slice(0, 2).map((l) => l.desc)].filter(Boolean).join(", ");
+}
+
+async function hordeImage(prompt, onStatus) {
+  const neg = "lowres, blurry, bad anatomy, deformed, extra limbs, extra fingers, text, watermark, signature, child, kid, teen";
+  const body = {
+    prompt: `${prompt} ### ${neg}`,
+    params: { sampler_name: "k_euler_a", cfg_scale: 7, steps: 24, width: 512, height: 640, n: 1, karras: true },
+    nsfw: true, censor_nsfw: false, replacement_filter: true,
+    trusted_workers: false, slow_workers: true, r2: true, shared: false,
+  };
+  if (state.settings.imgModel) body.models = [state.settings.imgModel];
+  const { id } = await hfetch("/generate/async", { method: "POST", body });
+  const t0 = Date.now();
+  while (true) {
+    await sleep(3000);
+    const ck = await hfetch(`/generate/check/${id}`);
+    if (ck.faulted) throw new Error("The picture failed on a volunteer's computer. Try again.");
+    if (ck.is_possible === false) throw new Error("No AI Horde image volunteers can take this right now. Try \"Any available model\" in Settings.");
+    if (ck.done) break;
+    onStatus?.(ck);
+    if (Date.now() - t0 > 10 * 60e3) throw new Error("AI Horde image queue is very long right now. Try again later or switch to Pollinations.");
+  }
+  const st = await hfetch(`/generate/status/${id}`);
+  const g = st.generations?.[0];
+  if (!g?.img) throw new Error("AI Horde didn't return a picture. Try again.");
+  if (g.censored) throw new Error("That volunteer's computer filtered the picture. Try again — another one may take it.");
+  return g.img;
+}
+
+function pollinationsURL(prompt) {
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 600))}?width=512&height=640&nologo=true&model=flux&seed=${Math.floor(Math.random() * 1e9)}`;
+}
+
+async function storeImage(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw 0;
+    const blob = await r.blob();
+    if (!blob.type.startsWith("image/")) throw 0;
+    const id = uid(); await idb.put(id, blob);
+    return { imageId: id };
+  } catch { return { imageUrl: url }; } // fall back to the link if the image can't be copied
+}
+
+async function makePicture(auto = false) {
+  const s = story();
+  if (!s || imgBusy) return;
+  const prompt = buildImagePrompt(s);
+  if (!prompt) { if (!auto) alert("There's no scene to picture yet."); return; }
+  imgBusy = true; $("chipPic").classList.add("on"); $("chipPic").textContent = "Painting…";
+  const what = "Picture";
+  try {
+    let url;
+    if (state.settings.imgProvider === "pollinations") {
+      setLoader(true, `${what}: painting with Pollinations…`, null);
+      url = pollinationsURL(prompt);
+    } else {
+      setLoader(true, `${what}: sending to AI Horde…`, null);
+      url = await hordeImage(prompt, (ck) => !busy && setLoader(true, queueText({ ...ck, processing: ck.processing || 0 }, what), null));
+    }
+    const ref = await storeImage(url);
+    // insert right after the narration it illustrates
+    const idx = s.messages.length;
+    s.messages.splice(idx, 0, { role: "image", content: "", prompt, ...ref });
+    s.lastPicAt = s.messages.filter((m) => m.role === "assistant").length;
+    save(); render();
+  } catch (e) {
+    if (!auto) showError(e); else console.warn("Auto picture failed:", e);
+  } finally {
+    imgBusy = false; $("chipPic").classList.remove("on"); $("chipPic").textContent = "Picture 🖼";
+    if (!busy) setLoader(false);
+  }
+}
+function maybeAutoPicture(s) {
+  const n = +state.settings.autoPic || 0;
+  if (!n) return;
+  const count = s.messages.filter((m) => m.role === "assistant").length;
+  if (count - (s.lastPicAt || 0) >= n) makePicture(true);
+}
+
+// ---------------------------------------------------------------------------
 // Sheets & controls
 // ---------------------------------------------------------------------------
 let openSheetEl = null;
-function openSheet(id) {
-  closeSheet();
-  openSheetEl = $(id);
-  $("sheetBg").classList.add("on");
-  openSheetEl.classList.add("on");
-}
-function closeSheet() {
-  $("sheetBg").classList.remove("on");
-  openSheetEl?.classList.remove("on");
-  openSheetEl = null;
-}
+function openSheet(id) { closeSheet(); openSheetEl = $(id); $("sheetBg").classList.add("on"); openSheetEl.classList.add("on"); }
+function closeSheet() { $("sheetBg").classList.remove("on"); openSheetEl?.classList.remove("on"); openSheetEl = null; }
 $("sheetBg").onclick = closeSheet;
 document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeSheet));
 
 function renderLibrary() {
   $("storyList").innerHTML = state.stories.length
     ? state.stories.map((s) => `<div class="story-item ${s.id === state.currentId ? "current" : ""}">
-        <button class="meta" data-open="${s.id}"><b>${esc(s.title)}</b><small>${s.messages.length} messages · ${new Date(s.updated).toLocaleDateString()}</small></button>
+        <button class="meta" data-open="${s.id}"><b>${esc(s.title)}</b><small>${s.messages.filter(isText).length} messages · ${new Date(s.updated).toLocaleDateString()}</small></button>
         <button class="iconbtn" data-delstory="${s.id}">🗑</button></div>`).join("")
     : `<p class="hint">No stories yet.</p>`;
 }
@@ -602,6 +933,8 @@ $("storyList").onclick = (e) => {
   const o = e.target.closest("[data-open]"), d = e.target.closest("[data-delstory]");
   if (o) { state.currentId = o.dataset.open; save(); render(); closeSheet(); }
   if (d && confirm("Delete this story for good?")) {
+    const gone = state.stories.find((s) => s.id === d.dataset.delstory);
+    gone?.messages.forEach((m) => m.imageId && idb.del(m.imageId).catch(() => {}));
     state.stories = state.stories.filter((s) => s.id !== d.dataset.delstory);
     if (state.currentId === d.dataset.delstory) state.currentId = state.stories[0]?.id || null;
     save(); renderLibrary(); render();
@@ -613,79 +946,121 @@ $("newBlank").onclick = () => { newStory(false); render(); openSetup(); };
 
 function openSetup() {
   const s = story(); if (!s) return;
-  $("fTitle").value = s.title; $("fBible").value = s.bible; $("fOpening").value = s.opening || "";
+  $("fTitle").value = s.title; $("fBible").value = s.bible; $("fOpening").value = s.opening || ""; $("fVisual").value = s.visual || DEFAULT_VISUAL;
   openSheet("sheetSetup");
 }
 $("btnTitle").onclick = () => (story() ? openSetup() : $("btnLibrary").onclick());
 $("saveSetup").onclick = () => {
-  const s = story(); s.title = $("fTitle").value.trim() || "Untitled"; s.bible = $("fBible").value; s.opening = $("fOpening").value;
+  const s = story(); s.title = $("fTitle").value.trim() || "Untitled"; s.bible = $("fBible").value; s.opening = $("fOpening").value; s.visual = $("fVisual").value;
   save(); render(); closeSheet();
 };
 $("restartStory").onclick = () => {
   const s = story();
-  if (!confirm("Restart from the opening scene? All messages and memory in this story will be erased.")) return;
+  if (!confirm("Restart from the opening scene? All messages, pictures and memory in this story will be erased.")) return;
+  s.messages.forEach((m) => m.imageId && idb.del(m.imageId).catch(() => {}));
   s.opening = $("fOpening").value; s.messages = s.opening.trim() ? [{ role: "assistant", content: s.opening }] : [];
-  s.memory = ""; s.cursor = 0; if (s.title.startsWith("Calradia")) s.status = PRESET_STATUS;
+  s.memory = ""; s.cursor = 0; s.lastPicAt = 0; if (s.title.startsWith("Calradia")) s.status = PRESET_STATUS;
   save(); render(); closeSheet();
 };
 
-$("btnStatus").onclick = () => {
-  const s = story(); if (!s) return;
-  $("fStatus").value = s.status; $("fMemory").value = s.memory;
-  openSheet("sheetStatus");
-};
-$("saveStatus").onclick = () => {
-  const s = story(); s.status = $("fStatus").value; s.memory = $("fMemory").value; save(); render(); closeSheet();
-};
+$("btnStatus").onclick = () => { const s = story(); if (!s) return; $("fStatus").value = s.status; $("fMemory").value = s.memory; openSheet("sheetStatus"); };
+$("saveStatus").onclick = () => { const s = story(); s.status = $("fStatus").value; s.memory = $("fMemory").value; save(); render(); closeSheet(); };
 $("autoStatus").onclick = async () => {
   const s = story(); if (!s || busy) return;
   busy = true; const b = $("autoStatus"); b.textContent = "Updating…";
   try {
-    await ensureEngine();
-    const recent = s.messages.slice(-6).map((m) => (m.role === "user" ? "PLAYER: " : "NARRATOR: ") + m.content).join("\n\n").slice(-7000);
+    const recent = s.messages.filter(isText).slice(-6).map((m) => (m.role === "user" ? "PLAYER: " : "NARRATOR: ") + m.content).join("\n\n").slice(-6000);
     const updated = await complete([
       { role: "system", content: "You maintain a character status sheet. Using the recent story, rewrite the sheet in exactly the same format, changing only what has actually changed (time, place, money spent or earned, items, companions, contracts, rank, reputation). Output only the sheet." },
       { role: "user", content: "STATUS SHEET:\n" + $("fStatus").value + "\n\nRECENT STORY:\n" + recent },
-    ], 400, 0.2);
-    if (updated) $("fStatus").value = updated;
+    ], 380, 0.2, "Updating status");
+    if (updated) $("fStatus").value = updated.replace(/^STATUS SHEET:\s*/i, "");
   } catch (e) { showError(e); }
   finally { busy = false; b.textContent = "Update from recent story"; setLoader(false); }
 };
 
-async function openSettings() {
+// Settings
+function showProviderBoxes() {
+  const p = $("fProvider").value;
+  $("boxHorde").classList.toggle("hide", p !== "horde");
+  $("boxOR").classList.toggle("hide", p !== "openrouter");
+  $("boxLocal").classList.toggle("hide", p !== "local");
+  if (p === "local") fillLocalModels();
+}
+$("fProvider").onchange = showProviderBoxes;
+
+async function fillHordeModels() {
   const st = state.settings;
-  $("fTemp").value = st.temperature; $("tempVal").textContent = st.temperature;
-  $("fLen").value = st.maxTokens; $("lenVal").textContent = st.maxTokens;
-  $("gpuWarn").innerHTML = navigator.gpu ? "" :
-    `<div class="warn">WebGPU isn't available in this browser, so the storyteller can't run here. Open this page in Safari on iOS 26 or later.</div>`;
-  openSheet("sheetSettings");
+  try {
+    const [txt, img] = await Promise.all([hordeModels("text"), hordeModels("image")]);
+    $("fHordeModel").innerHTML = `<option value="">Any available model (fastest)</option>` +
+      txt.map((m) => `<option value="${esc(m.name)}" ${m.name === st.hordeModel ? "selected" : ""}>${esc(m.name.replace(/^[^/]+\//, ""))} · ${m.count} worker${m.count === 1 ? "" : "s"}${m.queued ? ` · ${Math.round(m.queued)} queued` : ""}</option>`).join("");
+    $("fImgModel").innerHTML = `<option value="">Any available model</option>` +
+      img.slice(0, 80).map((m) => `<option value="${esc(m.name)}" ${m.name === st.imgModel ? "selected" : ""}>${esc(m.name)} · ${m.count} worker${m.count === 1 ? "" : "s"}</option>`).join("");
+    $("hordeModelHint").textContent = `${txt.length} story models online right now. "Any" picks whoever is free.`;
+  } catch {
+    $("hordeModelHint").textContent = "Couldn't load the model list right now. \"Any\" still works.";
+  }
+}
+async function fillLocalModels() {
+  $("gpuWarn").innerHTML = navigator.gpu ? "" : `<div class="warn">This browser can't run on-device models (no WebGPU). Use AI Horde.</div>`;
   try {
     const m = await getModels();
-    const cur = st.modelId || m.def;
+    const cur = state.settings.modelId || m.def;
     $("fModel").innerHTML = m.list.map((x) =>
       `<option value="${x.model_id}" ${x.model_id === cur ? "selected" : ""}>${x.model_id.replace(/-MLC$/, "")} · ${((x.vram_required_MB || 0) / 1024).toFixed(1)} GB${x.model_id === m.def ? " (recommended)" : ""}${m.bad.has(x.model_id) ? " (crashed)" : ""}</option>`).join("");
-  } catch (e) {
-    $("fModel").innerHTML = `<option>Couldn't load model list (offline?)</option>`;
-  }
+  } catch { $("fModel").innerHTML = `<option>Couldn't load model list</option>`; }
+}
+$("loadOR").onclick = async () => {
+  try {
+    const r = await fetch("https://openrouter.ai/api/v1/models"); const j = await r.json();
+    const free = (j.data || []).filter((m) => /:free$/.test(m.id)).sort((a, b) => a.id.localeCompare(b.id));
+    $("fORModel").innerHTML = free.map((m) => `<option value="${esc(m.id)}" ${m.id === state.settings.orModel ? "selected" : ""}>${esc(m.name || m.id)}</option>`).join("") || `<option value="">No free models found</option>`;
+  } catch { alert("Couldn't load OpenRouter's model list."); }
+};
+
+function openSettings() {
+  const st = state.settings;
+  $("fProvider").value = st.provider;
+  $("fHordeCtx").value = String(st.hordeCtx);
+  $("fHordeKey").value = st.hordeKey;
+  $("fORKey").value = st.orKey;
+  if (st.orModel && !$("fORModel").querySelector(`option[value="${CSS.escape(st.orModel)}"]`)) $("fORModel").innerHTML = `<option value="${esc(st.orModel)}">${esc(st.orModel)}</option>`;
+  $("fTemp").value = st.temperature; $("tempVal").textContent = st.temperature;
+  $("fLen").value = st.maxTokens; $("lenVal").textContent = st.maxTokens;
+  $("fImgProvider").value = st.imgProvider;
+  $("fAutoPic").value = String(st.autoPic);
+  showProviderBoxes();
+  openSheet("sheetSettings");
+  fillHordeModels();
 }
 $("btnSettings").onclick = openSettings;
 $("fTemp").oninput = () => ($("tempVal").textContent = $("fTemp").value);
 $("fLen").oninput = () => ($("lenVal").textContent = $("fLen").value);
-$("saveSettings").onclick = () => {
+function readSettings() {
+  const st = state.settings;
+  st.provider = $("fProvider").value;
+  st.hordeModel = $("fHordeModel").value;
+  st.hordeCtx = +$("fHordeCtx").value;
+  st.hordeKey = $("fHordeKey").value.trim();
+  st.orKey = $("fORKey").value.trim();
+  st.orModel = $("fORModel").value;
   const v = $("fModel").value;
-  if (models?.list.some((x) => x.model_id === v)) {
-    state.settings.modelId = v;
-    if (models.bad.has(v)) { models.bad.delete(v); state.settings.badModels = [...models.bad]; }
-  }
-  state.settings.temperature = +$("fTemp").value; state.settings.maxTokens = +$("fLen").value;
-  save(); closeSheet();
-};
+  if (models?.list.some((x) => x.model_id === v)) { st.modelId = v; if (models.bad.has(v)) { models.bad.delete(v); st.badModels = [...models.bad]; } }
+  st.temperature = +$("fTemp").value; st.maxTokens = +$("fLen").value;
+  st.imgProvider = $("fImgProvider").value;
+  st.imgModel = $("fImgModel").value;
+  st.autoPic = +$("fAutoPic").value;
+  save();
+}
+$("saveSettings").onclick = () => { readSettings(); closeSheet(); };
 $("loadNow").onclick = async () => {
-  $("saveSettings").onclick();
-  try { await ensureEngine(); alert("Storyteller loaded and ready."); } catch (e) { showError(e); setLoader(false); }
+  readSettings();
+  try { await ensureEngine(); alert("On-device storyteller loaded."); } catch (e) { showError(e); setLoader(false); }
 };
 $("exportAll").onclick = () => {
-  const blob = new Blob([JSON.stringify(state, null, 1)], { type: "application/json" });
+  const copy = { ...state, settings: { ...state.settings, orKey: "", hordeKey: "" } };
+  const blob = new Blob([JSON.stringify(copy, null, 1)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = `saga-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -716,22 +1091,29 @@ $("log").onclick = (e) => {
   }
   if (del) {
     const i = +del.dataset.del;
-    if (!confirm("Delete this message?")) return;
+    if (!confirm(s.messages[i].role === "image" ? "Delete this picture?" : "Delete this message?")) return;
+    if (s.messages[i].imageId) idb.del(s.messages[i].imageId).catch(() => {});
     s.messages.splice(i, 1); if (i < s.cursor) s.cursor--; save(); render();
   }
 };
 
 // Quick actions
+$("chipPic").onclick = () => makePicture(false);
 $("chipContinue").onclick = () => narrate("(Continue the scene from where it left off. Do not act or speak for the player character.)");
 $("chipRetry").onclick = () => {
   const s = story(); if (!s || busy) return;
-  if (s.messages.at(-1)?.role === "assistant" && s.messages.length - 1 >= s.cursor) s.messages.pop();
-  if (!s.messages.length || s.messages.at(-1).role !== "user") return narrate("(Continue the scene. Do not act or speak for the player character.)");
-  save(); render(); narrate();
+  let i = s.messages.length - 1;
+  while (i >= s.cursor && s.messages[i].role === "image") i--;
+  if (i >= s.cursor && s.messages[i].role === "assistant" && i > 0) s.messages.splice(i, 1);
+  const lastText = [...s.messages].reverse().find(isText);
+  save(); render();
+  if (!lastText || lastText.role !== "user") return narrate("(Continue the scene. Do not act or speak for the player character.)");
+  narrate();
 };
 $("chipUndo").onclick = () => {
   const s = story(); if (!s || busy) return;
-  if (s.messages.at(-1)?.role === "assistant") s.messages.pop();
+  while (s.messages.at(-1)?.role === "image" && s.messages.length > s.cursor) { const m = s.messages.pop(); if (m.imageId) idb.del(m.imageId).catch(() => {}); }
+  if (s.messages.at(-1)?.role === "assistant" && s.messages.length > 1) s.messages.pop();
   if (s.messages.at(-1)?.role === "user") $("input").value = s.messages.pop().content;
   s.cursor = Math.min(s.cursor, s.messages.length); save(); render(); autosize();
 };
@@ -741,9 +1123,9 @@ $("chipOOC").onclick = async () => {
   if (!q) return;
   busy = true;
   try {
-    await ensureEngine();
     const msgs = buildMessages(s, "OUT OF CHARACTER — answer briefly as the narrator, not in the story: " + q);
-    alert(await complete(msgs, 300, 0.5));
+    const a = await generate(msgs, { maxTokens: 250, temperature: 0.5, what: "Narrator" });
+    alert(a || "(no answer)");
   } catch (e) { showError(e); }
   finally { busy = false; setLoader(false); }
 };
@@ -752,6 +1134,7 @@ $("chipOOC").onclick = async () => {
 const input = $("input");
 function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, innerHeight * 0.34) + "px"; }
 input.addEventListener("input", autosize);
+input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); sendPlayer(); } });
 $("send").onclick = sendPlayer;
 
 // ---------------------------------------------------------------------------
@@ -763,6 +1146,7 @@ for (const s of state.stories) {
     s.bible = PRESET_BIBLE; s.opening = PRESET_OPENING; s.presetV = PRESET_VERSION;
     if (s.messages.length <= 1) { s.status = PRESET_STATUS; s.memory = ""; s.cursor = 0; s.messages = [{ role: "assistant", content: PRESET_OPENING }]; }
   }
+  if (!s.visual) s.visual = s.title.startsWith("Calradia") ? PRESET_VISUAL : DEFAULT_VISUAL;
 }
 save();
 if (!state.stories.length) newStory(true);
