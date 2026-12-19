@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Saga">
+<meta name="theme-color" content="#14110f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Saga</title>
+<style>
+  :root {
+    --bg: #14110f; --panel: #1e1a17; --panel2: #27221e; --line: #3a322b;
+    --ink: #ece3d6; --muted: #a2968a; --accent: #c8963e; --accent-ink: #1a1208;
+    --player: #26303b; --danger: #c0553f;
+    --serif: "Iowan Old Style", "Palatino", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+  body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  textarea, input, select { font: inherit; font-size: 16px; color: var(--ink); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+  header { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  header .title { flex: 1; min-width: 0; text-align: left; font-weight: 600; font-size: 17px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 4px; }
+  header .title small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .iconbtn { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 19px; color: var(--muted); }
+  .iconbtn:active { background: var(--panel2); }
+
+  #log { flex: 1; overflow-y: auto; padding: 16px 14px 8px; -webkit-overflow-scrolling: touch; }
+  .msg { margin: 0 0 18px; position: relative; }
+  .msg.narrator { font-family: var(--serif); font-size: 17.5px; line-height: 1.55; }
+  .msg.narrator p { margin: 0 0 .7em; }
+  .msg.narrator ul { margin: 0 0 .7em; padding-left: 1.2em; }
+  .msg.player { margin-left: 15%; background: var(--player); border-radius: 14px 14px 4px 14px;
+    padding: 10px 13px; font-size: 16px; line-height: 1.45; }
+  .msg.player p { margin: 0 0 .5em; } .msg.player p:last-child { margin: 0; }
+  .msg em { color: #d9cbb6; }
+  .msg .tools { display: flex; gap: 2px; justify-content: flex-end; margin-top: 2px; opacity: .55; }
+  .msg .tools button { font-size: 13px; padding: 4px 8px; color: var(--muted); }
+  .summarized { opacity: .45; }
+  .divider { text-align: center; color: var(--muted); font-size: 12px; margin: 4px 0 18px; }
+  .cursor::after { content: "▍"; color: var(--accent); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .empty { color: var(--muted); text-align: center; margin-top: 30vh; padding: 0 20px; line-height: 1.5; }
+
+  #bar { display: flex; gap: 6px; padding: 6px 12px 0; overflow-x: auto; }
+  .chip { flex: none; font-size: 13px; padding: 6px 11px; border-radius: 999px; background: var(--panel2);
+    border: 1px solid var(--line); color: var(--muted); }
+  .chip:active { color: var(--ink); }
+  #composer { display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px calc(env(safe-area-inset-bottom) + 10px);
+    background: var(--bg); }
+  #input { resize: none; max-height: 34vh; min-height: 44px; line-height: 1.4; border-radius: 22px; padding: 11px 16px; }
+  #send { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+    font-size: 20px; font-weight: 700; display: grid; place-items: center; }
+  #send.stop { background: var(--danger); color: #fff; }
+
+  #loader { display: none; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  #loader.on { display: block; }
+  #loader .track { height: 4px; background: var(--panel2); border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  #loader .fill { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; z-index: 10; }
+  .sheet-bg.on { display: block; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 92dvh; overflow-y: auto; z-index: 11;
+    background: var(--panel); border-radius: 18px 18px 0 0; padding: 14px 16px calc(env(safe-area-inset-bottom) + 18px);
+    transform: translateY(105%); transition: transform .25s ease; }
+  .sheet.on { transform: none; }
+  .sheet h2 { margin: 4px 0 12px; font-size: 19px; display: flex; align-items: center; }
+  .sheet h2 span { flex: 1; }
+  .sheet label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  .sheet .hint { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.4; }
+  .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { padding: 11px 14px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: 15px; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.danger { color: var(--danger); }
+  .btn.grow { flex: 1; }
+  .story-item { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: var(--panel2);
+    margin-bottom: 8px; border: 1px solid var(--line); }
+  .story-item.current { border-color: var(--accent); }
+  .story-item .meta { flex: 1; min-width: 0; text-align: left; }
+  .story-item .meta b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .story-item .meta small { color: var(--muted); }
+  .warn { background: #3a2016; border: 1px solid #6b3522; color: #f0c4b3; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.45; margin: 10px 0; }
+  textarea.tall { min-height: 40dvh; font-size: 14px; line-height: 1.45; }
+  textarea.mid { min-height: 22dvh; font-size: 14px; line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="iconbtn" id="btnLibrary" aria-label="Stories">☰</button>
+  <button class="title" id="btnTitle"><span id="titleText">Saga</span><small id="subText">Tap ☰ to start a story</small></button>
+  <button class="iconbtn" id="btnStatus" aria-label="Status and memory">⚑</button>
+  <button class="iconbtn" id="btnSettings" aria-label="Settings">⚙</button>
+</header>
+<div id="loader"><span id="loaderText">Loading storyteller…</span><div class="track"><div class="fill" id="loaderFill"></div></div></div>
+
+<main id="log"></main>
+
+<div id="bar">
+  <button class="chip" id="chipContinue">Continue ↪</button>
+  <button class="chip" id="chipRetry">Retry ⟳</button>
+  <button class="chip" id="chipUndo">Undo ↶</button>
+  <button class="chip" id="chipOOC">Ask narrator</button>
+</div>
+<div id="composer">
+  <textarea id="input" rows="1" placeholder="What do you do or say?"></textarea>
+  <button id="send" aria-label="Send">↑</button>
+</div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+
+<!-- Library -->
+<section class="sheet" id="sheetLibrary">
+  <h2><span>Stories</span><button class="iconbtn" data-close>✕</button></h2>
+  <div id="storyList"></div>
+  <div class="row">
+    <button class="btn primary grow" id="newPreset">+ Calradia: Eirik Hrafnsson</button>
+    <button class="btn grow" id="newBlank">+ Blank story</button>
+  </div>
+</section>
+
+<!-- Story setup -->
+<section class="sheet" id="sheetSetup">
+  <h2><span>Story setup</span><button class="iconbtn" data-close>✕</button></h2>
+  <label>Title</label>
+  <input id="fTitle">
+  <label>Narrator instructions, world and characters</label>
+  <textarea id="fBible" class="tall"></textarea>
+  <p class="hint">This is sent to the storyteller every turn. Keep it tight — small phone models only see about 4,000 tokens total, so shorter here means more story remembered.</p>
+  <label>Opening scene (used when you restart)</label>
+  <textarea id="fOpening" class="mid"></textarea>
+  <div class="row">
+    <button class="btn primary grow" id="saveSetup">Save</button>
+    <button class="btn danger" id="restartStory">Restart story</button>
+  </div>
+</section>
+
+<!-- Status & memory -->
+<section class="sheet" id="sheetStatus">
+  <h2><span>Status & memory</span><button class="iconbtn" data-close>✕</button></h2>
+  <label>Current status (money, place, gear, contracts…)</label>
+  <textarea id="fStatus" class="mid"></textarea>
+  <div class="row"><button class="btn grow" id="autoStatus">Update from recent story</button></div>
+  <label>Story so far (long-term memory)</label>
+  <textarea id="fMemory" class="mid"></textarea>
+  <p class="hint">Older parts of the story get summarized into here automatically so the storyteller doesn't forget them. You can edit it any time.</p>
+  <div class="row"><button class="btn primary grow" id="saveStatus">Save</button></div>
+</section>
+
+<!-- Settings -->
+<section class="sheet" id="sheetSettings">
+  <h2><span>Settings</span><button class="iconbtn" data-close>✕</button></h2>
+  <div id="gpuWarn"></div>
+  <label>Storyteller model (runs on your phone)</label>
+  <select id="fModel"><option>Loading list…</option></select>
+  <p class="hint" id="modelHint">First load downloads the model once (use Wi-Fi). After that it's stored on your phone. If the app crashes or reloads while loading, pick a smaller model.</p>
+  <label>Creativity: <span id="tempVal"></span></label>
+  <input type="range" id="fTemp" min="0.3" max="1.3" step="0.05">
+  <label>Reply length (max tokens): <span id="lenVal"></span></label>
+  <input type="range" id="fLen" min="150" max="700" step="25">
+  <div class="row">
+    <button class="btn primary grow" id="saveSettings">Save</button>
+    <button class="btn grow" id="loadNow">Load model now</button>
+  </div>
+  <label>Backup</label>
+  <div class="row">
+    <button class="btn grow" id="exportAll">Export all stories</button>
+    <button class="btn grow" id="importAll">Import</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+  <p class="hint">Export now and then. If Safari ever clears website data, your stories go with it — the backup file brings them back.</p>
+</section>
+
+<script type="module">
+// ---------------------------------------------------------------------------
+// Saga — private, on-device AI storytelling. Text via WebLLM (WebGPU).
+// ---------------------------------------------------------------------------
+const WEBLLM_URL = "https://esm.run/@mlc-ai/web-llm@0.2";
+const STORE_KEY = "saga_v1";
+
+const PRESET_BIBLE = `You are the narrator and game master of an interactive, open-ended roleplay story. Write for an adult audience and follow the player's lead on tone.
+
+## RULES
+- The player controls ONLY Eirik Hrafnsson. Never write Eirik's dialogue, decisions, actions, thoughts or feelings. Describe the world and what others say and do, then stop and let the player respond.
+- You control everyone and everything else: Calradia, its people, politics, weather, economy and consequences.
+- Write 2-5 vivid paragraphs per reply, in second person ("you") for Eirik, present tense. Natural medieval dialogue that fits each character's culture and station.
+- The world is alive: kingdoms, nobles, merchants and companions pursue their own goals whether or not Eirik is involved. Eirik is not the center of the world.
+- Every character has their own personality, memory, wants and boundaries. Nobody is attracted to Eirik just because he is the hero. Romance develops slowly and believably.
+- Nothing is free: money, gear, rank, land and titles must be earned, bought, or granted for believable reasons. Success is never guaranteed; setbacks, injury and failure can happen, but Eirik's skills and choices matter.
+- Time passes realistically (travel takes days, wounds take weeks).
+- Stay consistent with CURRENT STATUS and STORY SO FAR.
+- End each reply at a moment where Eirik can act or speak.
+
+## WORLD
+Calradia, spring 1084, the setting of Mount & Blade II: Bannerlord. Realms: Principality of Sturgia (cold north, forests, longships), Kingdom of Vlandia (west, knights and crossbows), Kingdom of Battania (highland forest clans), Khuzait Khanate (steppe horse archers), Aserai Sultanate (southern desert), and the Northern, Southern and Western Empires (the divided Calradic Empire). Use Bannerlord's towns, castles, clans and rulers. Wars, alliances and politics shift over time on their own.
+
+## PLAYER CHARACTER: EIRIK HRAFNSSON
+25, Sturgian, raised near Revyl. 6'4", muscular, long golden-blond hair, ice-blue eyes, groomed beard. A commoner wandering swordsman and freelance mercenary with no lord, land or title. Master swordsman; also skilled with shield, axe, spear, bow, horse, tracking, survival and sailing, and a natural leader. Charismatic, flirtatious, honorable, brave, ambitious, protective; stubborn and reckless when loved ones are threatened. Hates cruelty, corruption and betrayal. Wants renown, a worthy lord to serve, rank, land, love and a family.
+
+## ASTRID BJORNSDOTTIR (companion, played by the narrator)
+24, Sturgian, Eirik's childhood best friend and travel partner. Long auburn hair, green eyes, athletic. Warm, witty, independent, strong-willed; a skilled archer, hunter, rider and trader. They tease and protect each other. Eirik secretly loves her and fears ruining the friendship. Astrid has her own hidden feelings, goals and life. Whether they become more than friends must develop naturally, with no set outcome.
+
+## SECRET (narrator only, never reveal early)
+Eirik is the hidden heir of House Hrafn, an old northern noble house ruined by rival nobles' betrayal. His sword Frostfang and his silver raven pendant are House Hrafn heirlooms. He does not know. Reveal it only slowly, over a long time, through small clues (an old warrior's stare, a former retainer, records, rumors). Even once discovered, the claim grants nothing until proven and won through believable effort.`;
+
+const PRESET_STATUS = `Date: Spring 1084, early morning
+Location: Revyl, Sturgia (market square)
+Denars: 1,500
+Horse: Fenrir (northern riding horse)
+Gear: Frostfang (sword), round shield, hunting bow & arrows, hunting knife, chainmail, northern helmet, fur cloak, spare good clothes, camping gear, food & water, silver raven pendant
+Companions: Astrid Bjornsdottir
+Contracts / employment: none
+Rank / allegiance: none (commoner)
+Property: none
+Reputation: unknown outside Revyl`;
+
+const PRESET_OPENING = `*Spring, 1084. Morning. Revyl, Sturgia.*
+
+The gulls get to Revyl before the sun does. By the time you and Astrid lead your horses through the landward gate, they're already screaming over the harbor. The air smells of salt, tar, and woodsmoke, and a half-thawed river is still running out to the grey sea.
+
+Spring hasn't fully reached the north. Slush clings in the gutters, and the timber longhouses along the main street still have frost on their roofs. Even so, the town is waking up loud. Fishwives haggle at the docks. A smith's hammer rings somewhere uphill. Two guards in mail and fur hoods lean on their spears by the gate, watching travelers with a boredom that doesn't quite reach their eyes.
+
+Fenrir snorts and tosses his head at the noise. Beside you, Astrid's mare stamps in sympathy.
+
+Astrid tugs her cloak tighter and grins at you sideways, auburn hair whipping loose from her braid in the sea wind.
+
+"Well," she says, "we've done it. Made it all the way to the town we can see from your mother's porch." She claps your shoulder. "Truly, the bards will sing of this."
+
+The market square opens up ahead:
+
+- **The Salt & Antler tavern:** its door already propped open. A cluster of hard-looking men drink outside despite the hour; one wears a mercenary's mismatched armor.
+- **A merchant's wagon:** half-loaded near the square's edge, a stout, worried-looking man arguing with a driver. You catch the words *"...not without guards, not on that road..."*
+- **A notice post:** nailed with fresh parchment. Even from here you can see a crude drawing of crossed swords at the top of one sheet.
+- **The harbor:** a longship unloading furs and sealed barrels, watched closely by a man in a fine green coat.
+
+Astrid follows your gaze and raises an eyebrow. "So, swordsman. Where does Eirik Hrafnsson begin his legend? Coin, ale, or trouble?" She pauses. "I'm guessing trouble."`;
+
+const BLANK_BIBLE = `You are the narrator and game master of an interactive roleplay story. Write for an adult audience and follow the player's lead on tone.
+
+## RULES
+- The player controls ONLY their character. Never write the player character's dialogue, decisions, actions or thoughts.
+- You control the world and every other character. Give them their own goals and personalities.
+- Write 2-5 vivid paragraphs per reply and end at a moment where the player can act.
+- Keep consistent with CURRENT STATUS and STORY SO FAR.
+
+## WORLD
+(Describe the setting.)
+
+## PLAYER CHARACTER
+(Name, look, skills, personality, goals.)
+
+## OTHER CHARACTERS
+(Companions and important people.)`;
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const est = (t) => Math.ceil((t || "").length / 3.6); // rough token estimate
+
+let state = load();
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (s && Array.isArray(s.stories)) return s;
+  } catch {}
+  return { settings: { modelId: "", temperature: 0.85, maxTokens: 450 }, stories: [], currentId: null };
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch (e) { alert("Couldn't save — storage may be full. Export a backup from Settings."); }
+}
+const story = () => state.stories.find((s) => s.id === state.currentId) || null;
+
+function newStory(preset) {
+  const s = preset
+    ? { title: "Calradia — Eirik Hrafnsson", bible: PRESET_BIBLE, status: PRESET_STATUS, opening: PRESET_OPENING }
+    : { title: "New story", bible: BLANK_BIBLE, status: "Location:\nMoney:\nGear:\nCompanions:", opening: "" };
+  const st = {
+    id: uid(), ...s, memory: "", cursor: 0, created: Date.now(), updated: Date.now(),
+    messages: s.opening ? [{ role: "assistant", content: s.opening }] : [],
+  };
+  state.stories.unshift(st);
+  state.currentId = st.id;
+  save();
+  return st;
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+function esc(t) { return t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function inline(t) {
+  return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*(?!\s)(.+?)\*/g, "$1<em>$2</em>");
+}
+function md(text) {
+  const out = []; let list = null;
+  for (const raw of text.replace(/\r/g, "").split("\n")) {
+    const line = raw.trim();
+    if (/^[-•]\s+/.test(line)) { (list ||= []).push(`<li>${inline(line.replace(/^[-•]\s+/, ""))}</li>`); continue; }
+    if (list) { out.push(`<ul>${list.join("")}</ul>`); list = null; }
+    if (line) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push(`<ul>${list.join("")}</ul>`);
+  return out.join("");
+}
+
+function render() {
+  const s = story();
+  $("titleText").textContent = s ? s.title : "Saga";
+  $("subText").textContent = s ? (s.status.split("\n").find((l) => /^location/i.test(l)) || "").replace(/^location:\s*/i, "📍 ") || " " : "Tap ☰ to start a story";
+  const log = $("log");
+  if (!s) {
+    log.innerHTML = `<div class="empty">No story yet.<br>Tap ☰ and start <b>Calradia: Eirik Hrafnsson</b>.</div>`;
+    return;
+  }
+  if (!s.messages.length) {
+    log.innerHTML = `<div class="empty">Write your first move below, or add an opening scene in Story setup.</div>`;
+    return;
+  }
+  log.innerHTML = s.messages.map((m, i) => {
+    const who = m.role === "user" ? "player" : "narrator";
+    const old = i < s.cursor ? " summarized" : "";
+    const div = i === s.cursor && s.cursor > 0 ? `<div class="divider">— older story is summarized in memory —</div>` : "";
+    return `${div}<div class="msg ${who}${old}" data-i="${i}"><div class="body">${md(m.content)}</div>
+      <div class="tools"><button data-edit="${i}">edit</button><button data-del="${i}">delete</button></div></div>`;
+  }).join("");
+  log.scrollTop = log.scrollHeight;
+}
+
+// ---------------------------------------------------------------------------
+// Model engine (WebLLM)
+// ---------------------------------------------------------------------------
+let webllm = null, engine = null, loadedId = null, busy = false, models = null, ctxSize = 4096;
+
+async function lib() {
+  if (!webllm) webllm = await import(WEBLLM_URL);
+  return webllm;
+}
+
+async function getModels() {
+  if (models) return models;
+  const w = await lib();
+  let f16 = false;
+  try { const a = await navigator.gpu?.requestAdapter(); f16 = !!a?.features?.has("shader-f16"); } catch {}
+  const list = w.prebuiltAppConfig.model_list.filter((m) => {
+    if (m.model_type) return false;                      // skip embedding / vision models
+    if (/vision|embed/i.test(m.model_id)) return false;
+    if (!f16 && /q\df16/.test(m.model_id)) return false; // needs shader-f16
+    return (m.vram_required_MB ?? 1e9) <= 4300;          // fits an iPhone 17 (8 GB)
+  }).sort((a, b) => (b.vram_required_MB || 0) - (a.vram_required_MB || 0));
+  const prefer = [/Hermes-3-Llama-3\.2-3B/i, /Llama-3\.2-3B-Instruct/i, /Qwen2\.5-3B-Instruct/i, /Llama-3\.2-1B-Instruct/i];
+  let def = null;
+  for (const re of prefer) { def = list.find((m) => re.test(m.model_id)); if (def) break; }
+  models = { list, f16, def: (def || list[0])?.model_id };
+  return models;
+}
+
+function setLoader(on, text, p) {
+  $("loader").classList.toggle("on", on);
+  if (text) $("loaderText").textContent = text;
+  if (p != null) $("loaderFill").style.width = Math.round(p * 100) + "%";
+}
+
+async function ensureEngine() {
+  if (!navigator.gpu) throw new Error("NO_WEBGPU");
+  const m = await getModels();
+  const id = state.settings.modelId && m.list.some((x) => x.model_id === state.settings.modelId) ? state.settings.modelId : m.def;
+  if (!id) throw new Error("No compatible model found for this device.");
+  if (engine && loadedId === id) return engine;
+  const w = await lib();
+  setLoader(true, "Loading storyteller… (first time downloads it — stay on Wi-Fi)", 0);
+  try { if (engine) await engine.unload(); } catch {}
+  engine = null;
+  engine = await w.CreateMLCEngine(id, {
+    initProgressCallback: (r) => setLoader(true, r.text.replace(/\[.*?\]\s*/, ""), r.progress),
+  });
+  loadedId = id;
+  const rec = m.list.find((x) => x.model_id === id);
+  ctxSize = rec?.overrides?.context_window_size || 4096;
+  setLoader(false);
+  return engine;
+}
+
+// ---------------------------------------------------------------------------
+// Prompt building + long-term memory
+// ---------------------------------------------------------------------------
+function systemPrompt(s) {
+  let p = s.bible.trim() + "\n\n## CURRENT STATUS\n" + (s.status.trim() || "(none)");
+  if (s.memory.trim()) p += "\n\n## STORY SO FAR\n" + s.memory.trim();
+  return p;
+}
+function historyBudget(s) {
+  return ctxSize - state.settings.maxTokens - est(systemPrompt(s)) - 120;
+}
+
+// Merge same-role neighbors and make sure the chat starts with a user turn.
+function normalize(msgs) {
+  const out = [];
+  for (const m of msgs) {
+    if (out.length && out[out.length - 1].role === m.role) out[out.length - 1].content += "\n\n" + m.content;
+    else out.push({ role: m.role, content: m.content });
+  }
+  if (out.length && out[0].role !== "user") out.unshift({ role: "user", content: "(Begin the story.)" });
+  return out;
+}
+
+function buildMessages(s, extraUser) {
+  const budget = historyBudget(s) - (extraUser ? est(extraUser) : 0);
+  const hist = []; let used = 0;
+  for (let i = s.messages.length - 1; i >= s.cursor; i--) {
+    const t = est(s.messages[i].content) + 8;
+    if (used + t > budget) break;
+    hist.unshift(s.messages[i]); used += t;
+  }
+  if (extraUser) hist.push({ role: "user", content: extraUser });
+  return [{ role: "system", content: systemPrompt(s) }, ...normalize(hist)];
+}
+
+async function complete(messages, maxTokens, temperature = 0.3) {
+  const r = await engine.chat.completions.create({ messages, max_tokens: maxTokens, temperature, stream: false });
+  return (r.choices[0]?.message?.content || "").trim();
+}
+
+// When the active story gets too long for the model, fold the oldest part into memory.
+async function compactIfNeeded(s) {
+  const active = s.messages.slice(s.cursor);
+  const total = active.reduce((n, m) => n + est(m.content) + 8, 0);
+  const budget = historyBudget(s);
+  if (total < budget * 0.8 || active.length < 4) return;
+  setLoader(true, "Saving older events to memory…", null);
+  let take = 0, acc = 0;
+  while (take < active.length - 2 && acc < total * 0.5) { acc += est(active[take].content); take++; }
+  const chunk = active.slice(0, take)
+    .map((m) => (m.role === "user" ? "PLAYER: " : "NARRATOR: ") + m.content).join("\n\n").slice(0, 9000);
+  const summary = await complete([
+    { role: "system", content: "You keep a campaign log. Summarize the story excerpt into 3-8 short bullet points of lasting facts: key events, decisions, promises, named people met and how they feel, money or items gained or lost, injuries, location and time changes. No commentary." },
+    { role: "user", content: chunk },
+  ], 320);
+  s.memory = (s.memory.trim() + "\n" + summary).trim();
+  s.cursor += take;
+  if (s.memory.length > 3200) {
+    setLoader(true, "Tidying long-term memory…", null);
+    s.memory = await complete([
+      { role: "system", content: "Condense this campaign log to at most 15 bullet points, keeping names, relationships, debts, promises, possessions and unresolved plot threads. Drop trivia." },
+      { role: "user", content: s.memory },
+    ], 450);
+  }
+  save();
+  setLoader(false);
+}
+
+// ---------------------------------------------------------------------------
+// Turn flow
+// ---------------------------------------------------------------------------
+async function narrate(extraUser) {
+  const s = story();
+  if (!s || busy) return;
+  busy = true; setSending(true);
+  let out = null;
+  try {
+    await ensureEngine();
+    await compactIfNeeded(s);
+    const msgs = buildMessages(s, extraUser);
+    s.messages.push({ role: "assistant", content: "" });
+    const idx = s.messages.length - 1;
+    render();
+    out = $("log").querySelector(`[data-i="${idx}"] .body`);
+    out.classList.add("cursor");
+    const stream = await engine.chat.completions.create({
+      messages: msgs, stream: true,
+      temperature: state.settings.temperature, max_tokens: state.settings.maxTokens,
+      frequency_penalty: 0.3, presence_penalty: 0.2,
+    });
+    let text = "", pending = false;
+    for await (const chunk of stream) {
+      text += chunk.choices[0]?.delta?.content || "";
+      s.messages[idx].content = text;
+      if (!pending) {
+        pending = true;
+        requestAnimationFrame(() => {
+          pending = false;
+          out.innerHTML = md(text);
+          const log = $("log");
+          if (log.scrollHeight - log.scrollTop - log.clientHeight < 160) log.scrollTop = log.scrollHeight;
+        });
+      }
+    }
+    s.messages[idx].content = text.trim() || "(The narrator falls silent. Try Retry.)";
+    s.updated = Date.now();
+    save();
+  } catch (e) {
+    const s2 = story();
+    if (s2 && s2.messages.at(-1)?.role === "assistant" && !s2.messages.at(-1).content) s2.messages.pop();
+    showError(e);
+  } finally {
+    busy = false; setSending(false); setLoader(false); render();
+  }
+}
+
+function showError(e) {
+  console.error(e);
+  const msg = String(e?.message || e);
+  if (msg === "NO_WEBGPU") {
+    alert("This phone's browser doesn't have WebGPU turned on. Use Safari on iOS 26 or later.");
+  } else if (/memory|device.*lost|OOM|allocate/i.test(msg)) {
+    alert("The phone ran out of memory for this model. Open Settings and pick a smaller one (1B), then try again.");
+    engine = null; loadedId = null;
+  } else {
+    alert("Something went wrong:\n" + msg);
+  }
+}
+
+function setSending(on) {
+  const b = $("send");
+  b.classList.toggle("stop", on);
+  b.textContent = on ? "■" : "↑";
+}
+
+async function sendPlayer() {
+  if (busy) { try { await engine?.interruptGenerate(); } catch {} return; }
+  const s = story() || newStory(true);
+  const t = $("input").value.trim();
+  if (!t) return;
+  s.messages.push({ role: "user", content: t });
+  $("input").value = ""; autosize();
+  save(); render();
+  await narrate();
+}
+
+// ---------------------------------------------------------------------------
+// Sheets & controls
+// ---------------------------------------------------------------------------
+let openSheetEl = null;
+function openSheet(id) {
+  closeSheet();
+  openSheetEl = $(id);
+  $("sheetBg").classList.add("on");
+  openSheetEl.classList.add("on");
+}
+function closeSheet() {
+  $("sheetBg").classList.remove("on");
+  openSheetEl?.classList.remove("on");
+  openSheetEl = null;
+}
+$("sheetBg").onclick = closeSheet;
+document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeSheet));
+
+function renderLibrary() {
+  $("storyList").innerHTML = state.stories.length
+    ? state.stories.map((s) => `<div class="story-item ${s.id === state.currentId ? "current" : ""}">
+        <button class="meta" data-open="${s.id}"><b>${esc(s.title)}</b><small>${s.messages.length} messages · ${new Date(s.updated).toLocaleDateString()}</small></button>
+        <button class="iconbtn" data-delstory="${s.id}">🗑</button></div>`).join("")
+    : `<p class="hint">No stories yet.</p>`;
+}
+$("storyList").onclick = (e) => {
+  const o = e.target.closest("[data-open]"), d = e.target.closest("[data-delstory]");
+  if (o) { state.currentId = o.dataset.open; save(); render(); closeSheet(); }
+  if (d && confirm("Delete this story for good?")) {
+    state.stories = state.stories.filter((s) => s.id !== d.dataset.delstory);
+    if (state.currentId === d.dataset.delstory) state.currentId = state.stories[0]?.id || null;
+    save(); renderLibrary(); render();
+  }
+};
+$("btnLibrary").onclick = () => { renderLibrary(); openSheet("sheetLibrary"); };
+$("newPreset").onclick = () => { newStory(true); render(); closeSheet(); };
+$("newBlank").onclick = () => { newStory(false); render(); openSetup(); };
+
+function openSetup() {
+  const s = story(); if (!s) return;
+  $("fTitle").value = s.title; $("fBible").value = s.bible; $("fOpening").value = s.opening || "";
+  openSheet("sheetSetup");
+}
+$("btnTitle").onclick = () => (story() ? openSetup() : $("btnLibrary").onclick());
+$("saveSetup").onclick = () => {
+  const s = story(); s.title = $("fTitle").value.trim() || "Untitled"; s.bible = $("fBible").value; s.opening = $("fOpening").value;
+  save(); render(); closeSheet();
+};
+$("restartStory").onclick = () => {
+  const s = story();
+  if (!confirm("Restart from the opening scene? All messages and memory in this story will be erased.")) return;
+  s.opening = $("fOpening").value; s.messages = s.opening.trim() ? [{ role: "assistant", content: s.opening }] : [];
+  s.memory = ""; s.cursor = 0; if (s.title.startsWith("Calradia")) s.status = PRESET_STATUS;
+  save(); render(); closeSheet();
+};
+
+$("btnStatus").onclick = () => {
+  const s = story(); if (!s) return;
+  $("fStatus").value = s.status; $("fMemory").value = s.memory;
+  openSheet("sheetStatus");
+};
+$("saveStatus").onclick = () => {
+  const s = story(); s.status = $("fStatus").value; s.memory = $("fMemory").value; save(); render(); closeSheet();
+};
+$("autoStatus").onclick = async () => {
+  const s = story(); if (!s || busy) return;
+  busy = true; const b = $("autoStatus"); b.textContent = "Updating…";
+  try {
+    await ensureEngine();
+    const recent = s.messages.slice(-6).map((m) => (m.role === "user" ? "PLAYER: " : "NARRATOR: ") + m.content).join("\n\n").slice(-7000);
+    const updated = await complete([
+      { role: "system", content: "You maintain a character status sheet. Using the recent story, rewrite the sheet in exactly the same format, changing only what has actually changed (time, place, money spent or earned, items, companions, contracts, rank, reputation). Output only the sheet." },
+      { role: "user", content: "STATUS SHEET:\n" + $("fStatus").value + "\n\nRECENT STORY:\n" + recent },
+    ], 400, 0.2);
+    if (updated) $("fStatus").value = updated;
+  } catch (e) { showError(e); }
+  finally { busy = false; b.textContent = "Update from recent story"; setLoader(false); }
+};
+
+async function openSettings() {
+  const st = state.settings;
+  $("fTemp").value = st.temperature; $("tempVal").textContent = st.temperature;
+  $("fLen").value = st.maxTokens; $("lenVal").textContent = st.maxTokens;
+  $("gpuWarn").innerHTML = navigator.gpu ? "" :
+    `<div class="warn">WebGPU isn't available in this browser, so the storyteller can't run here. Open this page in Safari on iOS 26 or later.</div>`;
+  openSheet("sheetSettings");
+  try {
+    const m = await getModels();
+    const cur = st.modelId || m.def;
+    $("fModel").innerHTML = m.list.map((x) =>
+      `<option value="${x.model_id}" ${x.model_id === cur ? "selected" : ""}>${x.model_id.replace(/-MLC$/, "")} · ${((x.vram_required_MB || 0) / 1024).toFixed(1)} GB${x.model_id === m.def ? " (recommended)" : ""}</option>`).join("");
+  } catch (e) {
+    $("fModel").innerHTML = `<option>Couldn't load model list (offline?)</option>`;
+  }
+}
+$("btnSettings").onclick = openSettings;
+$("fTemp").oninput = () => ($("tempVal").textContent = $("fTemp").value);
+$("fLen").oninput = () => ($("lenVal").textContent = $("fLen").value);
+$("saveSettings").onclick = () => {
+  const v = $("fModel").value;
+  if (models?.list.some((x) => x.model_id === v)) state.settings.modelId = v;
+  state.settings.temperature = +$("fTemp").value; state.settings.maxTokens = +$("fLen").value;
+  save(); closeSheet();
+};
+$("loadNow").onclick = async () => {
+  $("saveSettings").onclick();
+  try { await ensureEngine(); alert("Storyteller loaded and ready."); } catch (e) { showError(e); setLoader(false); }
+};
+$("exportAll").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `saga-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+$("importAll").onclick = () => $("importFile").click();
+$("importFile").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.stories)) throw new Error("Not a Saga backup file.");
+    const have = new Set(state.stories.map((s) => s.id));
+    const added = data.stories.filter((s) => !have.has(s.id));
+    state.stories.push(...added);
+    if (!state.currentId) state.currentId = state.stories[0]?.id || null;
+    save(); render(); alert(`Imported ${added.length} stor${added.length === 1 ? "y" : "ies"}.`);
+  } catch (err) { alert("Import failed: " + err.message); }
+  e.target.value = "";
+};
+
+// Message edit/delete
+$("log").onclick = (e) => {
+  const s = story(); if (!s || busy) return;
+  const ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
+  if (ed) {
+    const i = +ed.dataset.edit;
+    const v = prompt("Edit message:", s.messages[i].content);
+    if (v != null) { s.messages[i].content = v; save(); render(); }
+  }
+  if (del) {
+    const i = +del.dataset.del;
+    if (!confirm("Delete this message?")) return;
+    s.messages.splice(i, 1); if (i < s.cursor) s.cursor--; save(); render();
+  }
+};
+
+// Quick actions
+$("chipContinue").onclick = () => narrate("(Continue the scene from where it left off. Do not act or speak for the player character.)");
+$("chipRetry").onclick = () => {
+  const s = story(); if (!s || busy) return;
+  if (s.messages.at(-1)?.role === "assistant" && s.messages.length - 1 >= s.cursor) s.messages.pop();
+  if (!s.messages.length || s.messages.at(-1).role !== "user") return narrate("(Continue the scene. Do not act or speak for the player character.)");
+  save(); render(); narrate();
+};
+$("chipUndo").onclick = () => {
+  const s = story(); if (!s || busy) return;
+  if (s.messages.at(-1)?.role === "assistant") s.messages.pop();
+  if (s.messages.at(-1)?.role === "user") $("input").value = s.messages.pop().content;
+  s.cursor = Math.min(s.cursor, s.messages.length); save(); render(); autosize();
+};
+$("chipOOC").onclick = async () => {
+  const s = story(); if (!s || busy) return;
+  const q = prompt("Ask the narrator out of character (not added to the story):");
+  if (!q) return;
+  busy = true;
+  try {
+    await ensureEngine();
+    const msgs = buildMessages(s, "OUT OF CHARACTER — answer briefly as the narrator, not in the story: " + q);
+    alert(await complete(msgs, 300, 0.5));
+  } catch (e) { showError(e); }
+  finally { busy = false; setLoader(false); }
+};
+
+// Composer
+const input = $("input");
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, innerHeight * 0.34) + "px"; }
+input.addEventListener("input", autosize);
+$("send").onclick = sendPlayer;
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+if (!state.stories.length) newStory(true);
+render();
+navigator.storage?.persist?.().catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
