@@ -502,7 +502,7 @@ async function hordeText(prompt, maxLen, temperature, onStatus) {
     params: {
       n: 1, max_context_length: +s.hordeCtx || 4096, max_length: Math.max(64, Math.min(512, maxLen)),
       temperature, rep_pen: 1.08, rep_pen_range: 1024, top_p: 0.92, min_p: 0.05, top_k: 0,
-      stop_sequence: ["### Player", "### Narrator", "\n###", "<|im_end|>", "</s>", "<|eot_id|>"],
+      stop_sequence: ["### Player", "### Narrator", "\n###", "\nPlayer:", "\nEirik:", "\nYou:", "<|im_end|>", "</s>", "<|eot_id|>"],
     },
     trusted_workers: false, slow_workers: true,
   };
@@ -542,12 +542,13 @@ function toPrompt(msgs, instruct) {
   }
   let p = sys + "\n\n";
   for (const m of rest) p += (m.role === "user" ? "### Player:\n" : "### Narrator:\n") + m.content.trim() + "\n\n";
-  return p + "### Narrator:\n";
+  return p + "(The narrator now continues the story. It describes only the world and the other characters, never writes the player character's words, actions or thoughts, and stops where the player can respond.)\n\n### Narrator:\n";
 }
 function cleanCompletion(t) {
   let out = (t || "").replace(/<\|im_end\|>|<\/s>|<\|eot_id\|>/g, "");
-  const cut = out.search(/\n?###/);
+  const cut = out.search(/\n?###|\n\s*\**(Player|Eirik|You|User)\**\s*:/i);
   if (cut >= 0) out = out.slice(0, cut);
+  out = out.replace(/^\s*\**(Player|Eirik)\**\s*:[^\n]*\n?/i, "");
   out = out.replace(/^\s*(Narrator|NARRATOR)\s*:\s*/, "").trim();
   // drop a dangling half-sentence at the end
   const lastEnd = Math.max(out.lastIndexOf("."), out.lastIndexOf("!"), out.lastIndexOf("?"), out.lastIndexOf('"'), out.lastIndexOf("*"));
